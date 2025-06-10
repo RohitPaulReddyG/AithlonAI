@@ -187,9 +187,9 @@ Aithlon AI Gym consists of a Next.js frontend and Genkit for AI functionalities.
 
 ## Contributing
 
-Contributions are welcome! If you'd like to contribute, please fork the repository and submit a pull request. (This is a placeholder, adapt as needed if this project becomes open source).
+Contributions are welcome! If you'd like to contribute, please fork the repository and submit a pull request.
 
 ## License
 
-This project is currently proprietary. (This is a placeholder, adapt as needed).
+This project is currently proprietary.
 "# AithlonAI" 
