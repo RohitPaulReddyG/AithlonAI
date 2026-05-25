@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SidebarProvider defaultOpen={true}>
       <div className="flex min-h-screen w-full">
         {showFullAppLayout && !isAuthPage && (
-          <Sidebar collapsible="icon" className="border-r shadow-md bg-sidebar">
+          <Sidebar collapsible="icon" className="border-r shadow-lg bg-sidebar/90 backdrop-blur-lg">
             <SidebarHeader className="p-4">
               <Link href="/dashboard" className="flex items-center gap-2 group">
                 <Dumbbell className="h-8 w-8 text-primary group-hover:animate-pulse" />
@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <SidebarMenuButton
                           isActive={pathname === item.href || (item.href === "/dashboard" && pathname==="/")}
                           tooltip={{children: item.label, side: "right"}}
-                          className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground"
+                          className="w-full justify-start text-sidebar-foreground transition-all duration-300 hover:scale-[1.03] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:shadow-md data-[active=true]:shadow-primary/25"
                         >
                           <item.icon className="h-5 w-5" />
                           <span className="group-data-[collapsible=icon]:hidden">{item.label}</span>

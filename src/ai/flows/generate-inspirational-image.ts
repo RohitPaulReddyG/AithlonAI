@@ -45,7 +45,7 @@ const generateInspirationalImageFlow = ai.defineFlow(
   },
   async input => {
     const {media} = await ai.generate({
-      model: 'googleai/gemini-2.0-flash-exp', // IMPORTANT: Use this specific model for image generation
+      model: 'googleai/gemini-3.5-flash', // IMPORTANT: Use this specific model for image generation
       prompt: `Generate an artistic and highly motivational image related to the fitness concept: "${input.promptText}".
       Focus on abstract representations of energy, strength, achievement, or well-being.
       Avoid showing specific human faces or overly detailed, recognizable gym equipment.

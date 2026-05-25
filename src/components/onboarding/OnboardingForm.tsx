@@ -60,7 +60,7 @@ export function OnboardingForm() {
     if (userProfile) {
       form.reset({
         age: userProfile.age,
-        gender: userProfile.gender,
+        gender: userProfile.gender as "male" | "female" | "other",
         weight: userProfile.weight,
         height: userProfile.height,
         goals: userProfile.goals,
@@ -104,8 +104,15 @@ export function OnboardingForm() {
       
       const personaResult = await generateTrainingPersona(personaInput);
       const newProfile: UserProfile = { 
-        ...data, 
         id: currentUser.uid,
+        age: data.age,
+        gender: data.gender,
+        weight: data.weight,
+        height: data.height,
+        goals: data.goals,
+        equipmentAccess: data.equipmentAccess,
+        injuriesOrRestrictions: data.injuriesOrRestrictions || "",
+        pastTrainingExperience: data.pastTrainingExperience,
         trainingPersona: personaResult.persona 
       };
       

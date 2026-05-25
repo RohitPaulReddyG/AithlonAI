@@ -197,15 +197,15 @@ export function DashboardClient() {
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-lg">
+      <Card className="shadow-lg glass-card glass-card-hover border-none relative overflow-hidden">
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
             <span className="text-3xl">Welcome, {userProfile.trainingPersona ? userProfile.trainingPersona.split(' ')[0].replace(/,$/, '') : 'Fitness Enthusiast'}!</span>
-            <div>
-                <Button variant="outline" size="sm" asChild className="mr-2">
+            <div className="flex gap-2">
+                <Button variant="outline" size="sm" asChild className="transition-all duration-300 hover:scale-[1.05] hover:border-primary/50">
                     <Link href="/onboarding"><Edit className="mr-2 h-4 w-4" /> Edit Profile</Link>
                 </Button>
-                <Button variant="ghost" size="sm" onClick={async () => { await signOutUser(); router.push('/login');}}>
+                <Button variant="ghost" size="sm" className="transition-all duration-300 hover:bg-destructive/10 hover:text-destructive" onClick={async () => { await signOutUser(); router.push('/login');}}>
                     <LogOut className="mr-2 h-4 w-4" /> Logout
                 </Button>
             </div>
@@ -217,7 +217,7 @@ export function DashboardClient() {
       </Card>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="lg:col-span-2 shadow-md">
+        <Card className="lg:col-span-2 shadow-lg glass-card glass-card-hover border-none">
           <CardHeader>
             <CardTitle className="flex items-center"><CalendarPlus className="mr-3 h-7 w-7 text-primary"/>Today's Workout Plan</CardTitle>
             <CardDescription className="text-sm">{currentDate}</CardDescription>
@@ -283,7 +283,7 @@ export function DashboardClient() {
                 )}
                 <Button
                     onClick={handleLogThisWorkout}
-                    className="mt-6 w-full md:w-auto text-base py-5"
+                    className="mt-6 w-full md:w-auto text-base py-5 btn-premium font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30"
                   >
                   <PlusCircle className="mr-2 h-5 w-5" /> Log Workout Session
                 </Button>
@@ -306,7 +306,7 @@ export function DashboardClient() {
             <Button
               onClick={handleGenerateWorkoutPlan}
               disabled={isGeneratingPlan}
-              className="w-full"
+              className="w-full btn-premium py-6 font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30"
             >
               {isGeneratingPlan ? (
                 <Loader2 className="mr-2 h-5 w-5 animate-spin flex-shrink-0" />
@@ -322,7 +322,7 @@ export function DashboardClient() {
           </CardFooter>
         </Card>
 
-        <Card className="shadow-md">
+        <Card className="shadow-lg glass-card glass-card-hover border-none">
           <CardHeader>
             <CardTitle className="flex items-center"><BotMessageSquare className="mr-3 h-7 w-7 text-primary"/>AI Coach Feedback</CardTitle>
             <CardDescription className="text-sm">Personalized insights from your AI coach.</CardDescription>
@@ -362,7 +362,7 @@ export function DashboardClient() {
             )}
           </CardContent>
           <CardFooter>
-            <Button onClick={handleGetAIFeedback} disabled={isFetchingFeedback || workoutLogs.length === 0} className="w-full text-base py-5">
+            <Button onClick={handleGetAIFeedback} disabled={isFetchingFeedback || workoutLogs.length === 0} className="w-full text-base py-5 btn-premium font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30">
                {isFetchingFeedback ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <BotMessageSquare className="mr-2 h-4 w-4" />}
               {aiFeedback ? "Get Updated Feedback" : "Get AI Feedback"}
             </Button>
@@ -371,7 +371,7 @@ export function DashboardClient() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="shadow-lg">
+        <Card className="shadow-lg glass-card glass-card-hover border-none">
           <CardHeader>
             <CardTitle className="flex items-center text-2xl"><BarChart className="mr-3 h-7 w-7 text-primary"/>Your Progress</CardTitle>
             <CardDescription className="text-sm">Track your fitness journey and achievements.</CardDescription>
@@ -425,7 +425,7 @@ export function DashboardClient() {
             </div>
           </CardContent>
           <CardFooter className="flex flex-wrap justify-center gap-4 md:justify-between items-center pt-4 border-t">
-              <Button variant="default" asChild className="text-base py-5 px-6">
+              <Button variant="default" asChild className="text-base py-5 px-6 btn-premium">
                   <Link href="/log-workout"><PlusCircle className="mr-2 h-5 w-5" />Log New Workout</Link>
               </Button>
               <Button variant="outline" asChild className="text-base py-5 px-6">
@@ -437,7 +437,7 @@ export function DashboardClient() {
           </CardFooter>
         </Card>
 
-        <Card className="shadow-lg">
+        <Card className="shadow-lg glass-card glass-card-hover border-none">
           <CardHeader>
             <CardTitle className="flex items-center text-2xl">
               <Trophy className="mr-3 h-7 w-7 text-primary" />
