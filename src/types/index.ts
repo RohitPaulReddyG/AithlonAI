@@ -1,6 +1,7 @@
 
 export interface UserProfile {
   id: string; // Firebase UID
+  name?: string; // Display name
   age: number;
   gender: string;
   weight: number; // in kg

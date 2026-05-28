@@ -1,7 +1,7 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import {
   SidebarProvider,
   Sidebar,
@@ -42,6 +42,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   const showFullAppLayout = currentUser && (isOnboarded || pathname === '/onboarding' || pathname === '/history' || pathname === '/manage-exercises'); 
   const isAuthPage = pathname === '/login' || pathname === '/signup';
 
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (window.innerWidth > 768) {
+        const x = e.clientX / window.innerWidth;
+        const y = e.clientY / window.innerHeight;
+        
+        const orb1 = document.querySelector('.orb-1') as HTMLElement;
+        const orb2 = document.querySelector('.orb-2') as HTMLElement;
+        const orb3 = document.querySelector('.orb-3') as HTMLElement;
+        
+        if (orb1) orb1.style.transform = `translate(${x * 30}px, ${y * 30}px)`;
+        if (orb2) orb2.style.transform = `translate(${x * -40}px, ${y * -40}px)`;
+        if (orb3) orb3.style.transform = `translate(${x * 20}px, ${y * -20}px)`;
+      }
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, []);
+
   const handleSignOut = async () => {
     await signOutUser();
     router.push('/login');
@@ -58,15 +77,24 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <SidebarProvider defaultOpen={true}>
-      <div className="flex min-h-screen w-full">
+      <div className="flex min-h-screen w-full relative overflow-hidden bg-background">
+        {/* Parallax Background Orbs */}
+        <div className="orb orb-1" />
+        <div className="orb orb-2" />
+        <div className="orb orb-3" />
         {showFullAppLayout && !isAuthPage && (
           <Sidebar collapsible="icon" className="border-r shadow-lg bg-sidebar/90 backdrop-blur-lg">
-            <SidebarHeader className="p-4">
-              <Link href="/dashboard" className="flex items-center gap-2 group">
-                <Dumbbell className="h-8 w-8 text-primary group-hover:animate-pulse" />
-                <span className="text-xl font-semibold text-primary group-data-[collapsible=icon]:hidden">
-                  Aithlon
-                </span>
+            <SidebarHeader className="p-4 border-b border-white/5">
+              <Link href="/dashboard" className="flex items-center gap-3 group">
+                <Dumbbell className="h-7 w-7 text-primary group-hover:animate-pulse" />
+                <div className="flex flex-col gap-0.5 group-data-[collapsible=icon]:hidden">
+                  <span className="text-lg font-outfit font-light tracking-widest text-on-surface">
+                    Aithlon AI
+                  </span>
+                  <span className="text-[10px] font-sans font-semibold text-secondary tracking-wider opacity-60">
+                    Elite Performance
+                  </span>
+                </div>
               </Link>
             </SidebarHeader>
             <SidebarContent className="p-2">

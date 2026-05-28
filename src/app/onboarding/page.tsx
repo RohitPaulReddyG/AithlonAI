@@ -49,7 +49,7 @@ export default function OnboardingPage() {
   // If currentUser exists (and authLoading is false), render the form.
   // OnboardingForm will handle showing existing data if userProfile exists (i.e., isOnboarded is true).
   return (
-    <div className="container mx-auto py-10 flex flex-col items-center justify-center min-h-[calc(100vh-8rem)]">
+    <div className="w-full py-8 px-2">
       <OnboardingForm />
     </div>
   );

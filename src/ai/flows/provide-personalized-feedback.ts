@@ -1,90 +1,100 @@
-
 'use server';
-
 /**
- * @fileOverview Provides AI-generated feedback on user workout progress, analyzes trends, identifies plateaus,
- * offers specific advice, and suggests adjustments to their plan and goals.
+ * @fileOverview Provides AI-generated feedback on the user's workout progress.
  *
- * - providePersonalizedFeedback - A function that generates personalized feedback based on workout data.
- * - PersonalizedFeedbackInput - The input type for the providePersonalizedFeedback function.
- * - PersonalizedFeedbackOutput - The return type for the providePersonalizedFeedback function.
+ * - providePersonalizedFeedback - Main export.
+ * - PersonalizedFeedbackInput  - Input type.
+ * - PersonalizedFeedbackOutput - Return type.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+
+// ─── Schemas ──────────────────────────────────────────────────────────────────
 
 const PersonalizedFeedbackInputSchema = z.object({
-  workoutLogs: z
+  /**
+   * Pre-processed summary of recent workouts — NOT raw JSON.
+   * Format: structured text listing exercise name, trend, and sets/reps/weight.
+   * Callers should build this from WorkoutLog[] before calling the flow.
+   */
+  workoutSummary: z
     .string()
     .describe(
-      'A string representing the user workout logs (JSON format preferred), including exercises, sets, reps, and weight lifted for recent sessions. Should contain enough data to identify trends or plateaus (e.g., last 5-10 relevant sessions).'
+      'A structured plain-text summary of the user\'s recent workout data. ' +
+      'Include exercise names, sets/reps/weights, and session dates. Keep it under 800 words.'
     ),
-  weeklySummary: z.string().describe('A summary of the user\u2019s workout for the current week.'),
-  skippedSessions: z.number().describe('Number of skipped workout sessions this week.'),
-  userFitnessGoal: z.string().describe('The fitness goals of the user (e.g., fat loss, muscle gain, strength, improve deadlift).'),
+  weeklySummary: z
+    .string()
+    .describe('High-level summary of this week: sessions completed, total volume estimate, skipped sessions.'),
+  skippedSessions: z.number().int().min(0).describe('Number of sessions skipped this week.'),
+  userFitnessGoal: z.string().describe('Primary fitness goal, e.g. "build muscle" or "lose fat".'),
 });
 export type PersonalizedFeedbackInput = z.infer<typeof PersonalizedFeedbackInputSchema>;
 
 const PersonalizedFeedbackOutputSchema = z.object({
   feedback: z
     .string()
-    .describe('Personalized feedback on the user\u2019s overall progress, including analysis of positive trends (e.g., "Great job on consistently increasing your squat weight!") and general encouragement.'),
+    .describe(
+      'Encouraging, specific feedback on recent training trends and progress. ' +
+      'Highlight wins and flag any patterns that need attention. 80–120 words.'
+    ),
   planAdjustmentSuggestion: z
     .string()
     .describe(
-      'Specific suggestions for adjusting the workout plan for the next week. This should include advice for breaking through any identified plateaus (e.g., "Your bench press seems to have stalled. Try a 5x5 routine for it next week." or "Consider a deload week if you are feeling fatigued."). Also, include advice based on skipped sessions.'
+      'Concrete, actionable adjustments for next week\'s training — break plateaus, manage fatigue, ' +
+      'or address skipped sessions. Reference specific exercises where possible. 80–120 words.'
     ),
   goalAdjustmentSuggestion: z
     .string()
     .optional()
     .describe(
-      'Proactive suggestion for adjusting overall fitness goals if current progress is strong or if performance indicates readiness for a new challenge (e.g., "You are crushing your current strength goals! Maybe it\'s time to focus on hypertrophy for a cycle?" or "Given your consistent progress, consider setting a new specific target for your deadlift.").'
+      'Only if clearly warranted: suggest evolving or raising the fitness goal. Omit if current goal is still appropriate.'
     ),
 });
 export type PersonalizedFeedbackOutput = z.infer<typeof PersonalizedFeedbackOutputSchema>;
 
-export async function providePersonalizedFeedback(input: PersonalizedFeedbackInput): Promise<PersonalizedFeedbackOutput> {
+// ─── Public function ──────────────────────────────────────────────────────────
+
+export async function providePersonalizedFeedback(
+  input: PersonalizedFeedbackInput
+): Promise<PersonalizedFeedbackOutput> {
   return providePersonalizedFeedbackFlow(input);
 }
 
-const prompt = ai.definePrompt({
+// ─── Prompt ───────────────────────────────────────────────────────────────────
+
+const feedbackPrompt = ai.definePrompt({
   name: 'personalizedFeedbackPrompt',
-  input: {schema: PersonalizedFeedbackInputSchema},
-  output: {schema: PersonalizedFeedbackOutputSchema},
-  prompt: `You are an expert AI personal trainer providing in-depth, actionable feedback to a user on their workout progress.
+  input:  { schema: PersonalizedFeedbackInputSchema },
+  output: { schema: PersonalizedFeedbackOutputSchema },
+  prompt: `You are an expert AI personal trainer delivering weekly performance feedback.
 
-  User's Fitness Goal: {{{userFitnessGoal}}}
-  Workout Logs (recent sessions, JSON format preferred): {{{workoutLogs}}}
-  Current Weekly Summary: {{{weeklySummary}}}
-  Skipped Sessions This Week: {{{skippedSessions}}}
+Primary Goal: {{{userFitnessGoal}}}
 
-  Analyze the user's workout logs and weekly summary with these objectives:
+Weekly Overview:
+{{{weeklySummary}}}
+Skipped sessions this week: {{{skippedSessions}}}
 
-  1.  **Overall Progress Feedback (for 'feedback' field):**
-      *   Identify and highlight positive trends from the logs (e.g., consistent increases in weight/reps for key exercises over multiple sessions).
-      *   Provide general encouragement and motivational comments.
+Detailed Workout Data:
+{{{workoutSummary}}}
 
-  2.  **Plan Adjustment & Plateau Advice (for 'planAdjustmentSuggestion' field):**
-      *   Review exercises in the logs. If performance (weight/reps) for a specific exercise has stalled for the last 2-3 recorded entries for that exercise, identify this as a plateau.
-      *   For identified plateaus, provide specific, actionable strategies to overcome them. Examples:
-          *   Suggesting a deload period for that exercise or overall.
-          *   Recommending a change in rep/set schemes (e.g., "Try 3 sets of 5 reps with a heavier weight for your squats next week," or "Incorporate drop sets for bicep curls.").
-          *   Suggesting assistance exercises that could help (if applicable and you can infer them).
-      *   Factor in the number of skipped sessions. If there are skipped sessions, gently remind about consistency or suggest making up sessions if feasible, or adjusting intensity if overtraining might be a cause.
-      *   Provide general suggestions for the upcoming week's plan based on overall performance.
+Deliver feedback across three dimensions:
 
-  3.  **Goal Adjustment Suggestion (for 'goalAdjustmentSuggestion' field, optional):**
-      *   Compare the user's progress trends against their stated 'userFitnessGoal'.
-      *   If progress is exceptionally strong and they are consistently exceeding targets for their current goal, suggest if it might be time to consider a new, more advanced, or different type of goal.
-      *   For example, if their goal is 'fat loss' and they are very active, you might suggest a 'muscle gain' phase. If their goal is general 'strength' and they are hitting PRs, suggest a more specific strength target or a focus on a particular lift.
-      *   Only provide this if there's a clear indication for it; otherwise, this field can be omitted.
+1. PROGRESS FEEDBACK — Identify positive trends (e.g. consistent weight increases, good session frequency). Be specific. Acknowledge effort. Flag any concerning patterns.
 
-  Maintain an encouraging, supportive, and expert tone.
-  Ensure your response is structured according to the output schema.
-  Response for each field should be concise yet comprehensive, aiming for a total response of around 200-300 words.
-  Be specific in your advice. For example, instead of "change your routine," suggest *how* to change it.
-  `,
+2. PLAN ADJUSTMENT — Diagnose plateaus (same weight/reps for 2+ sessions on an exercise = plateau). Prescribe specific fixes: rep range changes, deload, technique cues, new variations. If sessions were skipped, address consistency without shame. Provide clear next-week direction.
+
+3. GOAL SUGGESTION (optional) — Only if the user is clearly exceeding their current goal. Suggest an evolution. Omit if goal is still appropriate.
+
+Rules:
+- Be specific: name exercises, rep schemes, percentages.
+- Tone: expert coach, encouraging but direct.
+- Each field: 80–120 words.
+- No fluff, no generic pep talks.`,
 });
+
+// ─── Flow ─────────────────────────────────────────────────────────────────────
 
 const providePersonalizedFeedbackFlow = ai.defineFlow(
   {
@@ -92,8 +102,11 @@ const providePersonalizedFeedbackFlow = ai.defineFlow(
     inputSchema: PersonalizedFeedbackInputSchema,
     outputSchema: PersonalizedFeedbackOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
+  async (input) => {
+    const { output } = await feedbackPrompt(input);
+    if (!output) {
+      throw new Error('Personalized feedback generation returned no output.');
+    }
+    return output;
   }
 );

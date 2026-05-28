@@ -1,53 +1,74 @@
 'use server';
 /**
- * @fileOverview Generates a training persona based on user onboarding data.
+ * @fileOverview Generates a personalised AI training persona from onboarding data.
  *
- * - generateTrainingPersona - A function that generates a training persona.
- * - GenerateTrainingPersonaInput - The input type for the generateTrainingPersona function.
- * - GenerateTrainingPersonaOutput - The return type for the generateTrainingPersona function.
+ * - generateTrainingPersona - Main export.
+ * - GenerateTrainingPersonaInput  - Input type.
+ * - GenerateTrainingPersonaOutput - Return type.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
+
+// ─── Schemas ──────────────────────────────────────────────────────────────────
 
 const GenerateTrainingPersonaInputSchema = z.object({
-  age: z.number().describe('The age of the user.'),
-  gender: z.string().describe('The gender of the user.'),
-  weight: z.number().describe('The weight of the user in kilograms.'),
-  height: z.number().describe('The height of the user in centimeters.'),
-  goals: z.string().describe('The fitness goals of the user (fat loss, muscle gain, strength, etc.).'),
-  equipmentAccess: z.string().describe('The equipment available to the user (home/gym).'),
-  injuriesOrRestrictions: z.string().describe('Any injuries or restrictions the user has.'),
-  pastTrainingExperience: z.string().describe('The past training experience of the user.'),
+  age:                    z.number().describe('Age of the user in years.'),
+  gender:                 z.string().describe('Gender of the user.'),
+  weight:                 z.number().describe('Body weight in kilograms.'),
+  height:                 z.number().describe('Height in centimetres.'),
+  goals:                  z.string().describe('Stated fitness goals, e.g. muscle gain, fat loss, endurance.'),
+  equipmentAccess:        z.string().describe('Equipment access level: "home" or "gym".'),
+  injuriesOrRestrictions: z.string().describe('Known injuries or movement restrictions. "None" if not applicable.'),
+  pastTrainingExperience: z.string().describe('Training experience: beginner, intermediate, or advanced.'),
 });
 export type GenerateTrainingPersonaInput = z.infer<typeof GenerateTrainingPersonaInputSchema>;
 
 const GenerateTrainingPersonaOutputSchema = z.object({
-  persona: z.string().describe('A description of the training persona for the user.'),
+  persona: z
+    .string()
+    .describe(
+      'A 2–3 sentence training persona describing the athlete archetype, primary drive, and key coaching philosophy. ' +
+      'Example format: "The Resilient Builder — [Name] trains with disciplined intensity, prioritising progressive overload and structural balance. ' +
+      'Their workouts centre on compound movements 4–5 days a week, with a strong emphasis on recovery."'
+    ),
 });
 export type GenerateTrainingPersonaOutput = z.infer<typeof GenerateTrainingPersonaOutputSchema>;
 
-export async function generateTrainingPersona(input: GenerateTrainingPersonaInput): Promise<GenerateTrainingPersonaOutput> {
+// ─── Public function ──────────────────────────────────────────────────────────
+
+export async function generateTrainingPersona(
+  input: GenerateTrainingPersonaInput
+): Promise<GenerateTrainingPersonaOutput> {
   return generateTrainingPersonaFlow(input);
 }
 
-const prompt = ai.definePrompt({
+// ─── Prompt ───────────────────────────────────────────────────────────────────
+
+const personaPrompt = ai.definePrompt({
   name: 'generateTrainingPersonaPrompt',
-  input: {schema: GenerateTrainingPersonaInputSchema},
-  output: {schema: GenerateTrainingPersonaOutputSchema},
-  prompt: `You are an AI fitness trainer. Based on the following information about a user, generate a training persona for them.
+  input:  { schema: GenerateTrainingPersonaInputSchema },
+  output: { schema: GenerateTrainingPersonaOutputSchema },
+  prompt: `You are a world-class strength and conditioning coach creating a personalised athlete profile.
 
-Age: {{{age}}}
-Gender: {{{gender}}}
-Weight: {{{weight}}} kg
-Height: {{{height}}} cm
-Goals: {{{goals}}}
-Equipment Access: {{{equipmentAccess}}}
-Injuries or Restrictions: {{{injuriesOrRestrictions}}}
-Past Training Experience: {{{pastTrainingExperience}}}
+Athlete Data:
+- Age: {{{age}}} | Gender: {{{gender}}} | Weight: {{{weight}}} kg | Height: {{{height}}} cm
+- Goals: {{{goals}}}
+- Equipment: {{{equipmentAccess}}}
+- Experience: {{{pastTrainingExperience}}}
+- Restrictions: {{{injuriesOrRestrictions}}}
 
-Training Persona:`,
+Write a training persona in EXACTLY this format:
+1. Start with an archetype label in bold, e.g. "The Power Builder" or "The Endurance Architect".
+2. Follow with 2 sentences: one describing their training style and schedule, one describing their coaching philosophy or key focus area.
+3. Total length: 40–70 words.
+4. Tone: inspiring, specific, professional.
+5. Do NOT include the user's name or generic phrases like "fitness enthusiast".
+
+Output only the persona text — no preamble, no JSON wrapper.`,
 });
+
+// ─── Flow ─────────────────────────────────────────────────────────────────────
 
 const generateTrainingPersonaFlow = ai.defineFlow(
   {
@@ -55,8 +76,11 @@ const generateTrainingPersonaFlow = ai.defineFlow(
     inputSchema: GenerateTrainingPersonaInputSchema,
     outputSchema: GenerateTrainingPersonaOutputSchema,
   },
-  async input => {
-    const {output} = await prompt(input);
-    return output!;
+  async (input) => {
+    const { output } = await personaPrompt(input);
+    if (!output) {
+      throw new Error('Training persona generation returned no output.');
+    }
+    return output;
   }
 );

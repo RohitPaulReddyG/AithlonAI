@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import type { WorkoutLog } from "@/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CalendarIcon, Loader2, PlusCircle, Trash2, RotateCcw } from "lucide-react";
+import { CalendarIcon, Loader2, PlusCircle, Trash2, RotateCcw, Check, Dumbbell, Clock, Flame, BookOpen, AlertCircle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
@@ -54,7 +54,6 @@ const logWorkoutFormSchema = z.object({
   path: ["completedExercises"],
 });
 
-
 type LogWorkoutFormValues = z.infer<typeof logWorkoutFormSchema>;
 
 export function LogWorkoutForm() {
@@ -66,13 +65,54 @@ export function LogWorkoutForm() {
     currentUser,
     selectedExercisesForLog, 
     setSelectedExercisesForLog,
-    userExercises
+    userExercises,
+    workoutLogs
   } = useAppContext();
   const router = useRouter();
   const { toast } = useToast();
   const [prefilledPlanId, setPrefilledPlanId] = useState<string | undefined>(undefined);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [timeElapsed, setTimeElapsed] = useState(0);
 
+  // Tick timer
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimeElapsed(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formatTime = (seconds: number) => {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return [
+      hrs > 0 ? String(hrs).padStart(2, '0') : null,
+      String(mins).padStart(2, '0'),
+      String(secs).padStart(2, '0')
+    ].filter(Boolean).join(':');
+  };
+
+  const getPreviousExerciseStats = (exerciseName: string, setIndex: number) => {
+    if (!exerciseName || !workoutLogs || workoutLogs.length === 0) return "-";
+    const matchingLogs = [...workoutLogs]
+      .filter(log => !log.skipped)
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    
+    for (const log of matchingLogs) {
+      const matchedExercise = log.completedExercises.find(
+        ex => ex.exerciseName.toLowerCase() === exerciseName.toLowerCase()
+      );
+      if (matchedExercise && matchedExercise.sets[setIndex]) {
+        const prevSet = matchedExercise.sets[setIndex];
+        return `${prevSet.weight} x ${prevSet.reps}`;
+      } else if (matchedExercise && matchedExercise.sets.length > 0) {
+        const prevSet = matchedExercise.sets[0];
+        return `${prevSet.weight} x ${prevSet.reps}`;
+      }
+    }
+    return "-";
+  };
 
   const allAvailableExercises = useMemo(() => {
     const combined = [
@@ -85,7 +125,6 @@ export function LogWorkoutForm() {
       return a.name.localeCompare(b.name);
     });
   }, [userExercises]);
-
 
   const form = useForm<LogWorkoutFormValues>({
     resolver: zodResolver(logWorkoutFormSchema),
@@ -105,40 +144,35 @@ export function LogWorkoutForm() {
   });
 
   useEffect(() => {
-    // This effect runs ONCE on mount or if selectedExercisesForLog changes from null to a value.
-    // It's the primary initializer based on dashboard interaction.
     if (selectedExercisesForLog && !isInitialized) {
       const { exercises: selection, sourcePlanId: selectionPlanId } = selectedExercisesForLog;
-
       const currentFormValues = form.getValues();
 
       if (selection.length > 0) {
         form.reset({
-          ...currentFormValues, // Preserve date, duration, calories, feedback, skipped
+          ...currentFormValues,
           completedExercises: selection.map(ex => ({
             exerciseName: ex.name,
             sets: [{ reps: undefined, weight: undefined }],
             notes: `Guidance: ${ex.setsReps}${ex.rest ? ` (Rest: ${ex.rest})` : ''}`
           })),
-          skipped: false, // If exercises are selected, it's not skipped
+          skipped: false,
         });
         setPrefilledPlanId(selectionPlanId);
-      } else { // User clicked "Log This Workout" from dashboard but selected NO exercises
+      } else {
         form.reset({
           ...currentFormValues,
           completedExercises: [{ exerciseName: "", sets: [{ reps: undefined, weight: undefined }], notes: "" }],
-          skipped: false, 
+          skipped: false,
         });
         setPrefilledPlanId(undefined);
       }
-      setSelectedExercisesForLog(null); // Consume the selection immediately
-      setIsInitialized(true); // Mark as initialized by dashboard selection
+      setSelectedExercisesForLog(null);
+      setIsInitialized(true);
     }
   }, [selectedExercisesForLog, form, setSelectedExercisesForLog, isInitialized]);
 
   useEffect(() => {
-    // This effect handles initialization if NO dashboard selection was made/processed,
-    // or if dailyWorkoutPlan changes AND the form wasn't already set by a dashboard selection.
     if (!selectedExercisesForLog && !isInitialized && dailyWorkoutPlan?.exercises?.length) {
       const currentFormValues = form.getValues();
       form.reset({
@@ -148,32 +182,25 @@ export function LogWorkoutForm() {
           sets: [{ reps: undefined, weight: undefined }],
           notes: `Guidance: ${ex.setsReps}${ex.rest ? ` (Rest: ${ex.rest})` : ''}`
         })),
-        // Do not override skipped if user has already interacted with it
-        // skipped: currentFormValues.skipped !== undefined ? currentFormValues.skipped : false, 
       });
       setPrefilledPlanId(dailyWorkoutPlan.id);
-      setIsInitialized(true); // Mark as initialized by daily plan
+      setIsInitialized(true);
     } else if (!selectedExercisesForLog && !isInitialized && !dailyWorkoutPlan) {
-      // Default case: no dashboard selection, no daily plan, not yet initialized
       const currentFormValues = form.getValues();
       form.reset({
         ...currentFormValues,
         completedExercises: [{ exerciseName: "", sets: [{ reps: undefined, weight: undefined }], notes: "" }],
-        // skipped: currentFormValues.skipped !== undefined ? currentFormValues.skipped : false,
       });
       setPrefilledPlanId(undefined);
-      setIsInitialized(true); // Mark as initialized by default
+      setIsInitialized(true);
     }
   }, [dailyWorkoutPlan, selectedExercisesForLog, form, isInitialized]);
 
-  // When component unmounts, reset isInitialized
-  // This allows re-initialization if user navigates back to this page
   useEffect(() => {
     return () => {
       setIsInitialized(false);
     };
   }, []);
-
 
   const handleResetToPlan = () => {
     if (dailyWorkoutPlan?.exercises?.length) {
@@ -188,7 +215,7 @@ export function LogWorkoutForm() {
             skipped: false, 
         });
         setPrefilledPlanId(dailyWorkoutPlan.id);
-        setIsInitialized(true); // Form is now initialized by this explicit action
+        setIsInitialized(true);
         toast({ title: "Form Reset", description: "Exercises reset to today's full plan." });
     } else {
         toast({ title: "No Plan", description: "No daily plan to reset to.", variant: "destructive" });
@@ -213,7 +240,7 @@ export function LogWorkoutForm() {
           }))
         })),
         skipped: data.skipped,
-        duration: data.duration,
+        duration: data.duration || Math.round(timeElapsed / 60) || undefined,
         caloriesBurned: data.caloriesBurned,
         feedback: data.feedback,
         workoutPlanId: prefilledPlanId, 
@@ -238,42 +265,65 @@ export function LogWorkoutForm() {
   }
 
   return (
-    <Card className="w-full max-w-3xl mx-auto shadow-xl">
-      <CardHeader>
-        <div className="flex justify-between items-center">
-            <div>
-                <CardTitle className="text-2xl">Log Your Workout</CardTitle>
-                <CardDescription>
-                {dailyWorkoutPlan?.title && prefilledPlanId === dailyWorkoutPlan.id
-                    ? `Based on: ${dailyWorkoutPlan.title}`
-                    : prefilledPlanId 
-                    ? `Logging selected exercises from a plan.`
-                    : "Record the details of your training session."}
-                </CardDescription>
-            </div>
-            {dailyWorkoutPlan?.id && (
-                <Button type="button" variant="outline" size="sm" onClick={handleResetToPlan}>
-                    <RotateCcw className="mr-2 h-4 w-4" /> Reset to Full Plan
-                </Button>
-            )}
+    <div className="w-full max-w-4xl mx-auto py-6 pb-24 space-y-8">
+      {/* Page Header */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-white/5 pb-8">
+        <div className="flex flex-col gap-2">
+          <span className="font-outfit font-light text-xs text-primary uppercase tracking-widest bg-primary/10 px-3 py-1 rounded-full w-fit border border-primary/20">
+            Active Session
+          </span>
+          <h2 className="font-outfit font-light text-4xl text-on-surface">
+            {dailyWorkoutPlan?.title && prefilledPlanId === dailyWorkoutPlan.id
+              ? dailyWorkoutPlan.title
+              : "Log Workout Session"}
+          </h2>
+          <div className="flex items-center gap-2 text-on-surface-variant text-sm mt-1">
+            <Clock className="h-4 w-4 text-primary" />
+            <span className="font-mono text-glow text-primary">{formatTime(timeElapsed)}</span>
+            <span className="mx-2 opacity-30">|</span>
+            <span>{format(form.watch('date') || new Date(), "PPP")}</span>
+          </div>
         </div>
-      </CardHeader>
-      <CardContent>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        
+        <div className="flex items-center gap-4 w-full md:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => router.push("/dashboard")}
+            className="flex-1 md:flex-none py-3 border-white/10 hover:bg-white/5 text-on-surface text-sm"
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            onClick={form.handleSubmit(onSubmit)}
+            disabled={isLoading}
+            className="flex-1 md:flex-none py-3 px-6 bg-primary-container text-on-primary-container font-semibold hover:bg-primary transition-colors shadow-[0_0_20px_rgba(77,142,255,0.15)] text-sm"
+          >
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Finish Workout"}
+          </Button>
+        </div>
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+          
+          {/* Quick Config Row (Date picker, Skipped trigger, Reset trigger) */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Pick Date */}
             <FormField
               control={form.control}
               name="date"
               render={({ field }) => (
-                <FormItem className="flex flex-col">
-                  <FormLabel>Date</FormLabel>
+                <FormItem className="flex flex-col bg-surface-variant/20 backdrop-blur-xl border border-white/5 rounded-xl p-4 justify-between">
+                  <FormLabel className="font-outfit font-light text-sm uppercase tracking-wider text-secondary">Workout Date</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
                         <Button
                           variant={"outline"}
                           className={cn(
-                            "w-[240px] pl-3 text-left font-normal",
+                            "w-full mt-2 pl-3 text-left font-normal border-white/10 bg-white/5",
                             !field.value && "text-muted-foreground"
                           )}
                         >
@@ -302,152 +352,229 @@ export function LogWorkoutForm() {
                 </FormItem>
               )}
             />
-            
+
+            {/* Skipped Toggle */}
             <FormField
               control={form.control}
               name="skipped"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm bg-secondary/10">
-                  <div className="space-y-0.5">
-                    <FormLabel>Mark as Skipped</FormLabel>
-                    <FormDescription>
-                      Select this if you did not complete this planned workout or any exercises.
+                <FormItem className="flex flex-row items-center justify-between bg-surface-variant/20 backdrop-blur-xl border border-white/5 rounded-xl p-4">
+                  <div className="space-y-1">
+                    <FormLabel className="font-outfit font-light text-sm uppercase tracking-wider text-secondary">Mark Skipped</FormLabel>
+                    <FormDescription className="text-xs text-muted-foreground leading-normal">
+                      Toggle if you missed this training session.
                     </FormDescription>
                   </div>
                   <FormControl>
                     <Switch
                       checked={field.value}
-                      onCheckedChange={(checked) => {
-                        field.onChange(checked);
-                        // if (!checked && (!form.getValues('completedExercises') || form.getValues('completedExercises')?.length === 0)) {
-                        //    replaceExercises([{ exerciseName: "", sets: [{ reps: undefined, weight: undefined }], notes: "" }]);
-                        // }
-                      }}
+                      onCheckedChange={field.onChange}
+                      className="data-[state=checked]:bg-primary"
                     />
                   </FormControl>
                 </FormItem>
               )}
             />
 
-            {!form.watch('skipped') && exerciseFields.map((field, exerciseIndex) => (
-              <Card key={field.id} className="p-4 border bg-secondary/10 shadow-sm">
-                <div className="flex justify-between items-center mb-2">
-                  <h3 className="text-lg font-semibold text-primary">Exercise #{exerciseIndex + 1}</h3>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => removeExercise(exerciseIndex)} 
-                          disabled={exerciseFields.length <= 1 && !form.watch('skipped')}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-                <FormField
-                  control={form.control}
-                  name={`completedExercises.${exerciseIndex}.exerciseName`}
-                  render={({ field: exerciseNameField }) => {
-                    const isKnownExercise = allAvailableExercises.some(ex => ex.name === exerciseNameField.value);
-                    // If the current value is known, use it for the Select. Otherwise, Select shows "Other".
-                    const selectValue = isKnownExercise ? exerciseNameField.value : "Other";
-                    
-                    return (
-                      <FormItem className="mb-2">
-                        <FormLabel>Exercise Name</FormLabel>
-                        <Select
-                          onValueChange={(selectedValueFromDropdown) => {
-                            if (selectedValueFromDropdown === "Other") {
-                               // If user explicitly selects "Other", clear the field to force typing.
-                               // If it was already an unknown name, it will remain.
-                               // Keep current name if it's unknown, unless they select "Other" to clear it.
-                               if (isKnownExercise) exerciseNameField.onChange(""); 
-                            } else {
-                              exerciseNameField.onChange(selectedValueFromDropdown);
-                            }
-                          }}
-                          value={selectValue} 
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Select or type exercise" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {allAvailableExercises.map(ex => (
-                              <SelectItem key={ex.id} value={ex.name}>
-                                {ex.name} {ex.type === 'custom' ? ' (Custom)' : ''}
-                              </SelectItem>
-                            ))}
-                            <SelectItem value="Other">Other (Type name below)</SelectItem>
-                          </SelectContent>
-                        </Select>
+            {/* Reset to plan trigger */}
+            <div className="flex flex-col bg-surface-variant/20 backdrop-blur-xl border border-white/5 rounded-xl p-4 justify-between">
+              <span className="font-outfit font-light text-sm uppercase tracking-wider text-secondary">Workout Plan</span>
+              <p className="text-xs text-muted-foreground mt-1 leading-normal">
+                {prefilledPlanId ? "Prefilled with AI-recommended exercises." : "Logging custom exercises."}
+              </p>
+              {dailyWorkoutPlan?.id && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetToPlan}
+                  className="w-full mt-2 border-white/10 hover:bg-white/5"
+                >
+                  <RotateCcw className="mr-2 h-3.5 w-3.5" /> Reset to Plan
+                </Button>
+              )}
+            </div>
+          </div>
 
-                        {/* Show input if current value is not a known exercise OR if "Other" was explicitly selected */}
-                        {(selectValue === "Other" || !isKnownExercise) && (
+          {/* Exercises Loop */}
+          {!form.watch('skipped') && (
+            <div className="space-y-8">
+              {exerciseFields.map((field, exerciseIndex) => (
+                <div
+                  key={field.id}
+                  className="bg-surface-variant/30 backdrop-blur-xl border border-t-white/10 border-l-white/10 border-b-black/50 border-r-black/50 rounded-2xl overflow-hidden relative group transition-all"
+                >
+                  {/* Exercise Card Header */}
+                  <div className="px-6 py-5 border-b border-white/5 flex justify-between items-center bg-surface/40">
+                    <div className="flex items-center gap-4 flex-1">
+                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center border border-primary/20 text-primary">
+                        <Dumbbell className="h-5 w-5" />
+                      </div>
+                      <div className="flex-grow max-w-md">
+                        <FormField
+                          control={form.control}
+                          name={`completedExercises.${exerciseIndex}.exerciseName`}
+                          render={({ field: exerciseNameField }) => {
+                            const isKnownExercise = allAvailableExercises.some(ex => ex.name === exerciseNameField.value);
+                            const selectValue = isKnownExercise ? exerciseNameField.value : "Other";
+                            
+                            return (
+                              <FormItem className="space-y-0">
+                                <Select
+                                  onValueChange={(selectedValueFromDropdown) => {
+                                    if (selectedValueFromDropdown === "Other") {
+                                      if (isKnownExercise) exerciseNameField.onChange(""); 
+                                    } else {
+                                      exerciseNameField.onChange(selectedValueFromDropdown);
+                                    }
+                                  }}
+                                  value={selectValue} 
+                                >
+                                  <FormControl>
+                                    <SelectTrigger className="border-none bg-transparent hover:bg-white/5 p-2 h-10 rounded font-outfit font-light text-xl text-on-surface focus:ring-0 focus:ring-offset-0 focus:outline-none">
+                                      <SelectValue placeholder="Select or type exercise" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent className="glass-panel text-on-surface border-white/10">
+                                    {allAvailableExercises.map(ex => (
+                                      <SelectItem key={ex.id} value={ex.name} className="hover:bg-primary-container/20 hover:text-on-surface">
+                                        {ex.name} {ex.type === 'custom' ? ' (Custom)' : ''}
+                                      </SelectItem>
+                                    ))}
+                                    <SelectItem value="Other">Other (Type name below)</SelectItem>
+                                  </SelectContent>
+                                </Select>
+
+                                {(selectValue === "Other" || !isKnownExercise) && (
+                                  <FormControl>
+                                    <Input
+                                      placeholder="Enter custom exercise name"
+                                      value={exerciseNameField.value || ""}
+                                      onChange={exerciseNameField.onChange}
+                                      onBlur={exerciseNameField.onBlur}
+                                      name={exerciseNameField.name}
+                                      ref={exerciseNameField.ref}
+                                      className="mt-2 bg-white/5 border-white/10 text-on-surface text-sm"
+                                    />
+                                  </FormControl>
+                                )}
+                                <FormMessage />
+                              </FormItem>
+                            );
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeExercise(exerciseIndex)} 
+                      disabled={exerciseFields.length <= 1}
+                      className="text-on-surface-variant hover:text-destructive transition-colors"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </Button>
+                  </div>
+
+                  {/* Logging Panel */}
+                  <div className="p-6">
+                    <SetsArray
+                      exerciseIndex={exerciseIndex}
+                      exerciseName={form.watch(`completedExercises.${exerciseIndex}.exerciseName`)}
+                      control={form.control}
+                      getPreviousExerciseStats={getPreviousExerciseStats}
+                    />
+
+                    {/* Exercise Notes */}
+                    <FormField
+                      control={form.control}
+                      name={`completedExercises.${exerciseIndex}.notes`}
+                      render={({ field: notesField }) => (
+                        <FormItem className="mt-6 border-t border-white/5 pt-4">
+                          <FormLabel className="text-xs uppercase tracking-wider text-secondary">Exercise Guidance & Notes</FormLabel>
                           <FormControl>
-                            <Input
-                              placeholder="Enter custom exercise name"
-                              value={exerciseNameField.value || ""} // Ensure value is not undefined
-                              onChange={exerciseNameField.onChange}
-                              onBlur={exerciseNameField.onBlur}
-                              name={exerciseNameField.name}
-                              ref={exerciseNameField.ref}
-                              className="mt-2"
+                            <Textarea
+                              placeholder="Felt strong, focus on concentric phase..."
+                              className="bg-white/5 border-white/10 text-sm focus:border-primary/50"
+                              {...notesField}
+                              value={notesField.value ?? ''}
                             />
                           </FormControl>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    );
-                  }}
-                />
-                <SetsArray exerciseIndex={exerciseIndex} control={form.control} />
-                <FormField
-                  control={form.control}
-                  name={`completedExercises.${exerciseIndex}.notes`}
-                  render={({ field: notesField }) => (
-                    <FormItem className="mt-2">
-                      <FormLabel>Exercise Notes (Optional)</FormLabel>
-                      <FormControl>
-                        <Textarea placeholder="e.g., Guidance: 3 sets of 10 reps. Actual: felt strong, form check" {...notesField} value={notesField.value ?? ''} />
-                      </FormControl>
-                       <FormDescription>Guidance from plan (if any) is pre-filled. Add your own observations.</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </Card>
-            ))}
-            
-            {!form.watch('skipped') && (
-                <Button type="button" variant="outline" onClick={() => appendExercise({ exerciseName: "", sets: [{ reps: undefined, weight: undefined }], notes: "" })}>
-                <PlusCircle className="mr-2 h-4 w-4" /> Add Exercise
-                </Button>
-            )}
+                          <FormDescription className="text-xs text-muted-foreground">Guidance from AI Coach is pre-filled. Add notes on form, intensity, or milestones.</FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+              ))}
 
+              {/* Add Exercise Trigger (Dashed Floating card) */}
+              <div className="flex justify-center mt-8">
+                <button
+                  type="button"
+                  onClick={() => appendExercise({ exerciseName: "", sets: [{ reps: undefined, weight: undefined }], notes: "" })}
+                  className="flex items-center gap-3 px-8 py-5 rounded-2xl border-2 border-dashed border-white/10 text-secondary hover:border-primary hover:text-primary hover:bg-primary/5 transition-all w-full max-w-md justify-center font-outfit font-light text-lg"
+                >
+                  <PlusCircle className="h-5 w-5" />
+                  Add Exercise
+                </button>
+              </div>
+            </div>
+          )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <FormField
+          {/* Bottom Card: Duration, Calories, Feedback */}
+          <div className="bg-surface-variant/30 backdrop-blur-xl border border-white/5 rounded-2xl p-6 space-y-6">
+            <h3 className="font-outfit font-light text-2xl text-on-surface flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-primary" /> Session Insights
+            </h3>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <FormField
                 control={form.control}
                 name="duration"
                 render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Duration (minutes, optional)</FormLabel>
+                  <FormItem className="bg-white/5 border border-white/5 p-4 rounded-xl">
+                    <FormLabel className="flex items-center gap-2 text-xs uppercase tracking-wider text-secondary">
+                      <Clock className="h-4 w-4 text-primary" /> Duration (minutes, optional)
+                    </FormLabel>
                     <FormControl>
-                        <Input type="number" placeholder="e.g., 60" {...field} value={field.value ?? ''} />
+                      <Input
+                        type="number"
+                        placeholder={String(Math.round(timeElapsed / 60) || 60)}
+                        className="bg-transparent border-none p-0 focus:ring-0 text-lg text-on-surface font-semibold placeholder-on-surface-variant/30 mt-1"
+                        {...field}
+                        value={field.value ?? ''}
+                      />
                     </FormControl>
                     <FormMessage />
-                    </FormItem>
+                  </FormItem>
                 )}
-                />
-                <FormField
+              />
+
+              <FormField
                 control={form.control}
                 name="caloriesBurned"
                 render={({ field }) => (
-                    <FormItem>
-                    <FormLabel>Calories Burned (estimated, optional)</FormLabel>
+                  <FormItem className="bg-white/5 border border-white/5 p-4 rounded-xl">
+                    <FormLabel className="flex items-center gap-2 text-xs uppercase tracking-wider text-secondary">
+                      <Flame className="h-4 w-4 text-primary" /> Calories Burned (estimated, optional)
+                    </FormLabel>
                     <FormControl>
-                        <Input type="number" placeholder="e.g., 300" {...field} value={field.value ?? ''} />
+                      <Input
+                        type="number"
+                        placeholder="350"
+                        className="bg-transparent border-none p-0 focus:ring-0 text-lg text-on-surface font-semibold placeholder-on-surface-variant/30 mt-1"
+                        {...field}
+                        value={field.value ?? ''}
+                      />
                     </FormControl>
                     <FormMessage />
-                    </FormItem>
+                  </FormItem>
                 )}
-                />
+              />
             </div>
 
             <FormField
@@ -455,79 +582,188 @@ export function LogWorkoutForm() {
               name="feedback"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Overall Session Feedback (Optional)</FormLabel>
+                  <FormLabel className="text-xs uppercase tracking-wider text-secondary">Overall Session Feedback</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="How did the session feel? Any notable achievements or challenges?" {...field} value={field.value ?? ''}/>
+                    <Textarea
+                      placeholder="How did you perform? Any achievements, challenges, or mental readiness levels?"
+                      className="bg-white/5 border-white/10 text-sm focus:border-primary/50 min-h-[100px]"
+                      {...field}
+                      value={field.value ?? ''}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
+          </div>
 
-            <Button type="submit" className="w-full text-lg py-6" disabled={isLoading || !currentUser}>
-              {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
-              Log Workout Session
-            </Button>
-          </form>
-        </Form>
-      </CardContent>
-    </Card>
+          {/* Submit Action */}
+          <Button
+            type="submit"
+            disabled={isLoading}
+            className="w-full text-lg py-6 btn-premium font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30"
+          >
+            {isLoading ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Check className="mr-2 h-5 w-5" />}
+            Log Workout Session
+          </Button>
+
+        </form>
+      </Form>
+    </div>
   );
 }
 
-function SetsArray({ exerciseIndex, control }: { exerciseIndex: number, control: any }) {
+function SetsArray({
+  exerciseIndex,
+  exerciseName,
+  control,
+  getPreviousExerciseStats
+}: {
+  exerciseIndex: number;
+  exerciseName: string;
+  control: any;
+  getPreviousExerciseStats: (name: string, index: number) => string;
+}) {
   const { fields, append, remove } = useFieldArray({
     control,
     name: `completedExercises.${exerciseIndex}.sets`
   });
 
+  const [completedSets, setCompletedSets] = useState<Record<number, boolean>>({});
+
   return (
-    <div className="space-y-3 mt-3">
-      <FormLabel>Sets</FormLabel>
-      {fields.map((item, k) => (
-        <div key={item.id} className="flex items-end gap-2 p-3 border rounded-md bg-background/70">
-          <FormField
-            control={control}
-            name={`completedExercises.${exerciseIndex}.sets.${k}.reps`}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel className="text-xs">Reps</FormLabel>
-                <FormControl>
-                  <Input type="number" placeholder="Reps" {...field} value={field.value ?? ''}/>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
+    <div className="space-y-3 mt-4">
+      {/* Grid Headers */}
+      <div className="grid grid-cols-[1fr_2fr_2fr_2fr_1fr] gap-4 px-2 text-on-surface-variant font-label-sm text-xs uppercase tracking-widest text-center">
+        <div className="text-left font-semibold">Set</div>
+        <div className="font-semibold">Previous</div>
+        <div className="font-semibold">Weight (kg)</div>
+        <div className="font-semibold">Reps</div>
+        <div></div>
+      </div>
+
+      {/* Grid Rows */}
+      {fields.map((item, k) => {
+        const isCompleted = completedSets[k] || false;
+        const previousStats = getPreviousExerciseStats(exerciseName, k);
+        
+        return (
+          <div
+            key={item.id}
+            className={cn(
+              "grid grid-cols-[1fr_2fr_2fr_2fr_1fr] gap-4 items-center px-2 py-2 border rounded-lg transition-all",
+              isCompleted 
+                ? "bg-primary/10 border-primary/30 shadow-[0_0_10px_rgba(173,198,255,0.05)]" 
+                : "bg-surface/30 border-white/5 hover:bg-white/5"
             )}
-          />
-          <FormField
-            control={control}
-            name={`completedExercises.${exerciseIndex}.sets.${k}.weight`}
-            render={({ field }) => (
-              <FormItem className="flex-1">
-                <FormLabel className="text-xs">Weight (kg)</FormLabel>
-                <FormControl>
-                  <Input type="number" placeholder="Weight" {...field} value={field.value ?? ''}/>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Button type="button" variant="ghost" size="icon" onClick={() => remove(k)} disabled={fields.length <=1}>
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-        </div>
-      ))}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => append({ reps: undefined, weight: undefined })}
-      >
-        <PlusCircle className="mr-2 h-4 w-4" /> Add Set
-      </Button>
+          >
+            {/* Set index */}
+            <div className={cn(
+              "font-outfit text-md pl-2 transition-colors",
+              isCompleted ? "text-primary font-semibold" : "text-on-surface"
+            )}>
+              {k + 1}
+            </div>
+
+            {/* Previous sets performance */}
+            <div className="font-sans text-xs text-on-surface-variant text-center opacity-70">
+              {previousStats}
+            </div>
+
+            {/* Weight Input */}
+            <div className="relative">
+              <FormField
+                control={control}
+                name={`completedExercises.${exerciseIndex}.sets.${k}.weight`}
+                render={({ field }) => (
+                  <FormItem className="space-y-0">
+                    <FormControl>
+                      <Input
+                        type="number"
+                        disabled={isCompleted}
+                        placeholder="0"
+                        className={cn(
+                          "w-full bg-surface-bright/30 border-none text-center font-outfit text-md text-on-surface focus:bg-surface-bright focus:outline-none py-1 h-9 rounded transition-all",
+                          isCompleted && "opacity-60 cursor-not-allowed bg-transparent text-primary"
+                        )}
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Reps Input */}
+            <div className="relative">
+              <FormField
+                control={control}
+                name={`completedExercises.${exerciseIndex}.sets.${k}.reps`}
+                render={({ field }) => (
+                  <FormItem className="space-y-0">
+                    <FormControl>
+                      <Input
+                        type="number"
+                        disabled={isCompleted}
+                        placeholder="0"
+                        className={cn(
+                          "w-full bg-surface-bright/30 border-none text-center font-outfit text-md text-on-surface focus:bg-surface-bright focus:outline-none py-1 h-9 rounded transition-all",
+                          isCompleted && "opacity-60 cursor-not-allowed bg-transparent text-primary"
+                        )}
+                        {...field}
+                        value={field.value ?? ''}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Checklist Check Button */}
+            <div className="flex justify-center items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCompletedSets(prev => ({ ...prev, [k]: !isCompleted }))}
+                className={cn(
+                  "w-8 h-8 rounded flex items-center justify-center transition-all",
+                  isCompleted
+                    ? "bg-primary text-on-primary shadow-[0_0_12px_rgba(173,198,255,0.4)]"
+                    : "border border-white/20 text-on-surface-variant hover:border-primary hover:text-primary bg-surface/50"
+                )}
+              >
+                <Check className="h-4 w-4" />
+              </button>
+              {fields.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => remove(k)}
+                  className="text-on-surface-variant/40 hover:text-destructive p-1 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Centered Silver Pill Add Set button */}
+      <div className="pt-2 flex justify-center">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => append({ reps: undefined, weight: undefined })}
+          className="flex items-center gap-2 px-4 py-2 rounded-full border border-secondary/30 text-secondary font-label-md text-sm hover:bg-secondary/10 hover:border-secondary transition-all bg-white/5"
+        >
+          <PlusCircle className="h-4 w-4" /> Add Set
+        </Button>
+      </div>
     </div>
   );
 }
+
     
 
     

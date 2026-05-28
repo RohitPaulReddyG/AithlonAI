@@ -2,7 +2,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { User as FirebaseUser } from 'firebase/auth';
 import {
   createUserWithEmailAndPassword,
@@ -10,10 +10,22 @@ import {
   signOut,
   onAuthStateChanged
 } from 'firebase/auth';
-import { doc, setDoc, getDoc, collection, addDoc, getDocs, query, orderBy, limit, deleteDoc, writeBatch } from 'firebase/firestore';
-import { auth as firebaseAuthService, db as firebaseDbService, firebaseInitializationError as initialFirebaseError } from '@/lib/firebase';
-import type { UserProfile, DailyWorkoutPlan, WorkoutLog, PersonalizedAIFeedback, Exercise, UserExercise, UserPRData, SelectedExercisesPayload } from "@/types";
+import {
+  doc, setDoc, getDoc, collection, addDoc, getDocs,
+  query, orderBy, limit, deleteDoc, writeBatch
+} from 'firebase/firestore';
+import {
+  auth as firebaseAuthService,
+  db as firebaseDbService,
+  firebaseInitializationError as initialFirebaseError
+} from '@/lib/firebase';
+import type {
+  UserProfile, DailyWorkoutPlan, WorkoutLog,
+  PersonalizedAIFeedback, UserExercise, UserPRData, SelectedExercisesPayload
+} from "@/types";
 import { useToast } from "@/hooks/use-toast";
+
+// ─── Context type ─────────────────────────────────────────────────────────────
 
 interface AppContextType {
   currentUser: FirebaseUser | null;
@@ -27,7 +39,8 @@ interface AppContextType {
   aiFeedback: PersonalizedAIFeedback | null;
   setAIFeedback: (feedback: PersonalizedAIFeedback | null) => Promise<void>;
   userExercises: UserExercise[];
-  addUserExercise: (exerciseData: Omit<UserExercise, 'id' | 'userId'>) => Promise<void>;
+  addUserExercise: (data: Omit<UserExercise, 'id' | 'userId'>) => Promise<void>;
+  deleteUserExercise: (exerciseId: string) => Promise<void>;
   userPRs: UserPRData;
   isOnboarded: boolean;
   isLoading: boolean;
@@ -37,398 +50,398 @@ interface AppContextType {
   signInWithEmail: (email: string, pass: string) => Promise<FirebaseUser>;
   signOutUser: () => Promise<void>;
   appFirebaseInitializationError: Error | null;
-  selectedExercisesForLog: SelectedExercisesPayload | null; 
+  selectedExercisesForLog: SelectedExercisesPayload | null;
   setSelectedExercisesForLog: (selection: SelectedExercisesPayload | null) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export function AppProvider({ children }: { children: ReactNode }) {
-  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
-  const [userProfile, setUserProfileState] = useState<UserProfile | null>(null);
-  const [dailyWorkoutPlan, setDailyWorkoutPlanState] = useState<DailyWorkoutPlan | null>(null);
-  const [workoutLogs, setWorkoutLogsState] = useState<WorkoutLog[]>([]);
-  const [aiFeedback, setAIFeedbackState] = useState<PersonalizedAIFeedback | null>(null);
-  const [userExercises, setUserExercisesState] = useState<UserExercise[]>([]);
-  const [userPRs, setUserPRsState] = useState<UserPRData>({});
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [authLoading, setAuthLoading] = useState<boolean>(true);
-  const [appFirebaseInitializationError, setAppFirebaseInitializationError] = useState<Error | null>(initialFirebaseError);
-  const [selectedExercisesForLog, setSelectedExercisesForLogState] = useState<SelectedExercisesPayload | null>(null);
-  const { toast } = useToast();
+// ─── Guard helpers ────────────────────────────────────────────────────────────
 
+function requireFirestore() {
+  if (!firebaseDbService) throw new Error("Firestore is not available. Check your Firebase configuration.");
+  return firebaseDbService;
+}
+
+function requireAuth() {
+  if (!firebaseAuthService) throw new Error("Firebase Auth is not available. Check your Firebase configuration.");
+  return firebaseAuthService;
+}
+
+// ─── Provider ─────────────────────────────────────────────────────────────────
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [currentUser, setCurrentUser]           = useState<FirebaseUser | null>(null);
+  const [userProfile, setUserProfileState]      = useState<UserProfile | null>(null);
+  const [dailyWorkoutPlan, setDailyWorkoutPlanState] = useState<DailyWorkoutPlan | null>(null);
+  const [workoutLogs, setWorkoutLogsState]      = useState<WorkoutLog[]>([]);
+  const [aiFeedback, setAIFeedbackState]        = useState<PersonalizedAIFeedback | null>(null);
+  const [userExercises, setUserExercisesState]  = useState<UserExercise[]>([]);
+  const [userPRs, setUserPRsState]              = useState<UserPRData>({});
+  const [isLoading, setIsLoading]               = useState(false);
+  const [authLoading, setAuthLoading]           = useState(true);
+  const [appFirebaseInitializationError, setAppFirebaseInitializationError] =
+    useState<Error | null>(initialFirebaseError);
+  const [selectedExercisesForLog, setSelectedExercisesForLogState] =
+    useState<SelectedExercisesPayload | null>(null);
+
+  const { toast } = useToast();
   const isOnboarded = !!userProfile;
+
+  // ─── Data fetchers ───────────────────────────────────────────────────────
+
+  const fetchUserProfile = async (uid: string) => {
+    const db = requireFirestore();
+    const snap = await getDoc(doc(db, "userProfiles", uid));
+    setUserProfileState(snap.exists() ? (snap.data() as UserProfile) : null);
+  };
+
+  const fetchDailyWorkoutPlan = async (uid: string) => {
+    const db = requireFirestore();
+    const snap = await getDoc(doc(db, "userDailyWorkoutPlans", uid));
+    setDailyWorkoutPlanState(snap.exists() ? (snap.data() as DailyWorkoutPlan) : null);
+  };
+
+  const fetchWorkoutLogs = async (uid: string) => {
+    const db = requireFirestore();
+    const q = query(
+      collection(db, "userWorkoutLogs", uid, "logs"),
+      orderBy("date", "desc"),
+      limit(50)
+    );
+    const snap = await getDocs(q);
+    setWorkoutLogsState(snap.docs.map(d => ({ id: d.id, ...d.data() } as WorkoutLog)));
+  };
+
+  const fetchAIFeedback = async (uid: string) => {
+    const db = requireFirestore();
+    const snap = await getDoc(doc(db, "userAIFeedback", uid));
+    setAIFeedbackState(snap.exists() ? (snap.data() as PersonalizedAIFeedback) : null);
+  };
+
+  const fetchUserExercises = async (uid: string) => {
+    const db = requireFirestore();
+    const q = query(collection(db, "users", uid, "customExercises"), orderBy("name"));
+    const snap = await getDocs(q);
+    setUserExercisesState(snap.docs.map(d => ({ id: d.id, ...d.data() } as UserExercise)));
+  };
+
+  const fetchUserPRs = async (uid: string) => {
+    const db = requireFirestore();
+    const snap = await getDoc(doc(db, "userPRs", uid));
+    setUserPRsState(snap.exists() ? (snap.data() as UserPRData) : {});
+  };
+
+  // ─── Auth listener ───────────────────────────────────────────────────────
 
   useEffect(() => {
     if (initialFirebaseError) {
-      console.error("AppContext: Firebase initialization failed early.", initialFirebaseError);
       setAuthLoading(false);
-      setIsLoading(false); 
       return;
     }
-
     if (!firebaseAuthService || !firebaseDbService) {
-      const serviceError = new Error("Firebase services (auth/db) not available after initial initialization. Operations will fail.");
-      console.error("AppContext:", serviceError.message);
-      setAppFirebaseInitializationError(serviceError);
+      setAppFirebaseInitializationError(
+        new Error("Firebase services are unavailable. Check your configuration.")
+      );
       setAuthLoading(false);
-      setIsLoading(false);
       return;
     }
 
-    setAuthLoading(true); 
+    setAuthLoading(true);
     const unsubscribe = onAuthStateChanged(firebaseAuthService, async (user) => {
       setCurrentUser(user);
       if (user) {
-        setAppFirebaseInitializationError(null); 
-        setIsLoading(true); 
+        setAppFirebaseInitializationError(null);
+        setIsLoading(true);
         try {
-          await fetchUserProfile(user.uid); 
+          // Profile must resolve first (isOnboarded depends on it)
+          await fetchUserProfile(user.uid);
+          // All other data can load in parallel
           await Promise.all([
             fetchDailyWorkoutPlan(user.uid),
             fetchWorkoutLogs(user.uid),
             fetchAIFeedback(user.uid),
             fetchUserExercises(user.uid),
-            fetchUserPRs(user.uid)
+            fetchUserPRs(user.uid),
           ]);
-        } catch (error: any) {
-          let specificErrorType = "Unknown error during initial data fetch.";
-          if (error.code === 'permission-denied' || error.message?.toLowerCase().includes("permission")) {
-            specificErrorType = "Firestore permission denied. Check security rules.";
-          } else if (error.code === 'unavailable' || error.message?.toLowerCase().includes("offline")) {
-            specificErrorType = "Firestore offline or unavailable. Check network and Firebase status.";
-          }
-          console.error("Error during initial data fetch for user:", user.uid, error, `Specific type: ${specificErrorType}`);
-          setAppFirebaseInitializationError(error.message ? new Error(error.message) : new Error("Failed to fetch initial user data. Client might be offline or permissions denied."));
+        } catch (error: unknown) {
+          // Data fetch errors are logged but do NOT set appFirebaseInitializationError
+          // (that is reserved for genuine Firebase init failures)
+          const msg = error instanceof Error ? error.message : 'Unknown error during data fetch.';
+          console.error("Error fetching initial user data:", msg, error);
+          toast({
+            title: "Data Load Error",
+            description: "Some data failed to load. Please refresh the page.",
+            variant: "destructive",
+          });
         } finally {
-           setIsLoading(false); 
+          setIsLoading(false);
         }
       } else {
+        // Clear all state on sign-out
         setUserProfileState(null);
         setDailyWorkoutPlanState(null);
         setWorkoutLogsState([]);
         setAIFeedbackState(null);
         setUserExercisesState([]);
         setUserPRsState({});
-        setAppFirebaseInitializationError(null); 
-        setIsLoading(false); 
+        setAppFirebaseInitializationError(null);
       }
-      setAuthLoading(false); 
+      setAuthLoading(false);
     });
+
     return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ─── Write operations ────────────────────────────────────────────────────
 
-  const fetchUserProfile = async (uid: string) => {
-    if (!firebaseDbService) { throw new Error("Firestore service not available for fetchUserProfile."); }
-    const docRef = doc(firebaseDbService, "userProfiles", uid);
-    const docSnap = await getDoc(docRef);
-    setUserProfileState(docSnap.exists() ? (docSnap.data() as UserProfile) : null);
-  };
-
-  const fetchDailyWorkoutPlan = async (uid: string) => {
-    if (!firebaseDbService) { throw new Error("Firestore service not available for fetchDailyWorkoutPlan."); }
-    const docRef = doc(firebaseDbService, "userDailyWorkoutPlans", uid);
-    const docSnap = await getDoc(docRef);
-    setDailyWorkoutPlanState(docSnap.exists() ? (docSnap.data() as DailyWorkoutPlan) : null);
-  };
-
-  const fetchWorkoutLogs = async (uid: string) => {
-    if (!firebaseDbService) { throw new Error("Firestore service not available for fetchWorkoutLogs.");}
-    const logsColRef = collection(firebaseDbService, "userWorkoutLogs", uid, "logs");
-    const q = query(logsColRef, orderBy("date", "desc"), limit(50));
-    const querySnapshot = await getDocs(q);
-    const logs = querySnapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as WorkoutLog));
-    setWorkoutLogsState(logs);
-  };
-
-  const fetchAIFeedback = async (uid: string) => {
-    if (!firebaseDbService) { throw new Error("Firestore service not available for fetchAIFeedback.");}
-    const docRef = doc(firebaseDbService, "userAIFeedback", uid);
-    const docSnap = await getDoc(docRef);
-    setAIFeedbackState(docSnap.exists() ? (docSnap.data() as PersonalizedAIFeedback) : null);
-  };
-
-  const fetchUserExercises = async (uid: string) => {
-    if (!firebaseDbService) { throw new Error("Firestore service not available for fetchUserExercises."); }
-    const exercisesColRef = collection(firebaseDbService, "users", uid, "customExercises");
-    const q = query(exercisesColRef, orderBy("name"));
-    const querySnapshot = await getDocs(q);
-    const exercises = querySnapshot.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as UserExercise));
-    setUserExercisesState(exercises);
-  };
-
-  const fetchUserPRs = async (uid: string) => {
-    if (!firebaseDbService) { throw new Error("Firestore service not available for fetchUserPRs."); }
-    const docRef = doc(firebaseDbService, "userPRs", uid);
-    const docSnap = await getDoc(docRef);
-    setUserPRsState(docSnap.exists() ? (docSnap.data() as UserPRData) : {});
-  };
-
+  /**
+   * Save or clear user profile in Firestore.
+   * Note: callers own their loading state — this function does NOT toggle isLoading.
+   */
   const setUserProfile = async (profile: UserProfile | null) => {
-    if (!currentUser || !firebaseDbService) {
-        const errorMessage = "User or Firestore not available for setUserProfile.";
-        setAppFirebaseInitializationError(new Error(errorMessage));
-        toast({ title: "Error", description: errorMessage, variant: "destructive" });
-        throw new Error(errorMessage);
-    }
-    setIsLoading(true);
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     try {
       if (profile) {
-        await setDoc(doc(firebaseDbService, "userProfiles", currentUser.uid), profile);
+        await setDoc(doc(db, "userProfiles", currentUser.uid), profile);
         setUserProfileState(profile);
       } else {
-        setUserProfileState(null); 
+        setUserProfileState(null);
       }
-    } catch (error: any) {
-      console.error("Error setting user profile to Firestore:", error);
-      const specificErrorMsg = error.message || "Failed to save profile to cloud.";
-      toast({ title: "Save Error", description: specificErrorMsg, variant: "destructive" });
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to save profile.";
+      console.error("setUserProfile error:", msg);
+      toast({ title: "Save Error", description: msg, variant: "destructive" });
       throw error;
-    } finally {
-      setIsLoading(false);
     }
   };
 
+  /**
+   * Save or delete the daily workout plan for the current user.
+   */
   const setDailyWorkoutPlan = async (plan: DailyWorkoutPlan | null) => {
-    if (!currentUser || !firebaseDbService) {
-        const errorMessage = "User or Firestore not available for setDailyWorkoutPlan.";
-        setAppFirebaseInitializationError(new Error(errorMessage));
-        toast({ title: "Error", description: errorMessage, variant: "destructive" });
-        throw new Error(errorMessage);
-    }
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     try {
       if (plan) {
-        const planDataForFirestore: Partial<DailyWorkoutPlan> = { ...plan };
-        if (planDataForFirestore.planImageUrl === undefined) delete planDataForFirestore.planImageUrl;
-        if (planDataForFirestore.notes === undefined) delete planDataForFirestore.notes;
-        if (planDataForFirestore.warmUp === undefined) delete planDataForFirestore.warmUp;
-        if (planDataForFirestore.coolDown === undefined) delete planDataForFirestore.coolDown;
-        
-        await setDoc(doc(firebaseDbService, "userDailyWorkoutPlans", currentUser.uid), planDataForFirestore);
-        setDailyWorkoutPlanState(plan); 
+        // Strip undefined optional fields to avoid Firestore errors
+        const data: Record<string, unknown> = { ...plan };
+        (["planImageUrl", "notes", "warmUp", "coolDown"] as const).forEach((key) => {
+          if (data[key] === undefined) delete data[key];
+        });
+        await setDoc(doc(db, "userDailyWorkoutPlans", currentUser.uid), data);
+        setDailyWorkoutPlanState(plan);
       } else {
-        await deleteDoc(doc(firebaseDbService, "userDailyWorkoutPlans", currentUser.uid));
+        await deleteDoc(doc(db, "userDailyWorkoutPlans", currentUser.uid));
         setDailyWorkoutPlanState(null);
       }
-    } catch (error: any) {
-      console.error("Error setting/deleting daily workout plan in Firestore:", error);
-      const specificErrorMsg = error.message || "Failed to update daily workout plan.";
-      toast({ title: "Plan Update Error", description: `Could not save or clear plan: ${specificErrorMsg}`, variant: "destructive" });
-      throw new Error(`Failed to update plan: ${specificErrorMsg}`);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to update workout plan.";
+      console.error("setDailyWorkoutPlan error:", msg);
+      toast({ title: "Plan Update Error", description: msg, variant: "destructive" });
+      throw error;
     }
   };
 
-
+  /**
+   * Add a new workout log entry and automatically detect Personal Records.
+   */
   const addWorkoutLog = async (logEntry: WorkoutLog) => {
-    if (!currentUser || !firebaseDbService) {
-      const errorMessage = "User or Firestore not available for addWorkoutLog.";
-      setAppFirebaseInitializationError(new Error(errorMessage));
-      toast({ title: "Error", description: errorMessage, variant: "destructive" });
-      throw new Error(errorMessage);
-    }
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     setIsLoading(true);
     try {
-      const logsColRef = collection(firebaseDbService, "userWorkoutLogs", currentUser.uid, "logs");
-      const docRef = await addDoc(logsColRef, { ...logEntry, userId: currentUser.uid });
-      const newLogWithId = { ...logEntry, id: docRef.id, userId: currentUser.uid };
+      const logsRef = collection(db, "userWorkoutLogs", currentUser.uid, "logs");
+      const docRef = await addDoc(logsRef, { ...logEntry, userId: currentUser.uid });
+      const saved: WorkoutLog = { ...logEntry, id: docRef.id, userId: currentUser.uid };
 
-      setWorkoutLogsState(prevLogs =>
-        [newLogWithId, ...prevLogs]
-        .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-        .slice(0,50)
+      setWorkoutLogsState(prev =>
+        [saved, ...prev]
+          .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+          .slice(0, 50)
       );
 
-      let newPRsFound = false;
-      const currentPRsCopy: UserPRData = JSON.parse(JSON.stringify(userPRs || {}));
-      let prUpdateToastMessages: { title: string; description: string }[] = [];
+      // ── PR detection ──
+      if (!saved.skipped) {
+        const updatedPRs: UserPRData = JSON.parse(JSON.stringify(userPRs ?? {}));
+        const newPRMessages: { title: string; description: string }[] = [];
 
-      if (!newLogWithId.skipped) {
-        for (const loggedEx of newLogWithId.completedExercises) {
-            for (const set of loggedEx.sets) {
+        for (const ex of saved.completedExercises) {
+          for (const set of ex.sets) {
             if (set.reps > 0 && set.weight > 0) {
-                const exerciseName = loggedEx.exerciseName;
-                const reps = set.reps;
-                const weight = set.weight;
-
-                const existingExercisePRs = currentPRsCopy[exerciseName] || {};
-                const existingRepPR = existingExercisePRs[reps];
-
-                if (!existingRepPR || weight > existingRepPR.weight) {
-                newPRsFound = true;
-                currentPRsCopy[exerciseName] = {
-                    ...existingExercisePRs,
-                    [reps]: { weight, date: newLogWithId.date },
+              const existing = updatedPRs[ex.exerciseName]?.[set.reps];
+              if (!existing || set.weight > existing.weight) {
+                updatedPRs[ex.exerciseName] = {
+                  ...(updatedPRs[ex.exerciseName] ?? {}),
+                  [set.reps]: { weight: set.weight, date: saved.date },
                 };
-                prUpdateToastMessages.push({
-                    title: "New PR Achieved! \uD83C\uDF89",
-                    description: `${exerciseName}: ${reps} reps at ${weight}kg!`,
+                newPRMessages.push({
+                  title: "New PR! 🎉",
+                  description: `${ex.exerciseName}: ${set.reps} reps @ ${set.weight} kg`,
                 });
-                }
+              }
             }
-            }
+          }
+        }
+
+        if (newPRMessages.length > 0) {
+          await setDoc(doc(db, "userPRs", currentUser.uid), updatedPRs);
+          setUserPRsState(updatedPRs);
+          newPRMessages.forEach(m => toast(m));
         }
       }
 
-      if (newPRsFound) {
-        await setDoc(doc(firebaseDbService, "userPRs", currentUser.uid), currentPRsCopy);
-        setUserPRsState(currentPRsCopy);
-        prUpdateToastMessages.forEach(toastMsg => toast(toastMsg));
-      }
-
-      if (newLogWithId.workoutPlanId && dailyWorkoutPlan && newLogWithId.workoutPlanId === dailyWorkoutPlan.id) {
+      // ── Clear associated plan after logging ──
+      if (saved.workoutPlanId && dailyWorkoutPlan?.id === saved.workoutPlanId) {
         try {
-          await setDailyWorkoutPlan(null); 
-          toast({ title: "Plan Logged & Cleared", description: "Today's workout plan has been cleared from the dashboard." });
-        } catch (error: any) {
-          console.error("Error clearing daily workout plan after logging:", error);
-          toast({ title: "Logging Error", description: `Workout logged, but failed to clear plan: ${error.message}`, variant: "destructive" });
+          await setDailyWorkoutPlan(null);
+          toast({ title: "Plan Logged & Cleared", description: "Today's plan has been cleared from the dashboard." });
+        } catch {
+          console.warn("Could not clear daily plan after logging workout.");
         }
       }
-
-    } catch (error: any) {
-      console.error("Error adding workout log or updating PRs to Firestore:", error);
-      const specificErrorMsg = error.message || "Failed to save workout log or update PRs.";
-      toast({ title: "Save Error", description: specificErrorMsg, variant: "destructive" });
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to save workout log.";
+      console.error("addWorkoutLog error:", msg);
+      toast({ title: "Save Error", description: msg, variant: "destructive" });
       throw error;
     } finally {
       setIsLoading(false);
     }
   };
 
+  /**
+   * Batch-delete all workout logs for the current user.
+   */
   const clearWorkoutLogs = async () => {
-    if (!currentUser || !firebaseDbService) {
-      const errorMessage = "User or Firestore not available for clearWorkoutLogs.";
-      setAppFirebaseInitializationError(new Error(errorMessage));
-      toast({ title: "Error", description: errorMessage, variant: "destructive" });
-      throw new Error(errorMessage);
-    }
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     setIsLoading(true);
     try {
-      const logsColRef = collection(firebaseDbService, "userWorkoutLogs", currentUser.uid, "logs");
-      const querySnapshot = await getDocs(logsColRef);
-      const batch = writeBatch(firebaseDbService);
-      querySnapshot.docs.forEach(docSnap => batch.delete(docSnap.ref));
+      const logsRef = collection(db, "userWorkoutLogs", currentUser.uid, "logs");
+      const snap = await getDocs(logsRef);
+      const batch = writeBatch(db);
+      snap.docs.forEach(d => batch.delete(d.ref));
       await batch.commit();
       setWorkoutLogsState([]);
-      toast({ title: "Success", description: "All workout logs cleared."});
-    } catch (error: any) {
-      console.error("Error clearing workout logs from Firestore:", error);
-      const specificErrorMsg = error.message || "Failed to clear workout logs.";
-      toast({ title: "Error", description: specificErrorMsg, variant: "destructive" });
+      toast({ title: "Cleared", description: "All workout logs have been removed." });
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to clear workout logs.";
+      console.error("clearWorkoutLogs error:", msg);
+      toast({ title: "Error", description: msg, variant: "destructive" });
       throw error;
     } finally {
       setIsLoading(false);
     }
   };
 
+  /**
+   * Save AI feedback.
+   * Note: callers own their loading state — this does NOT toggle isLoading.
+   */
   const setAIFeedback = async (feedback: PersonalizedAIFeedback | null) => {
-    if (!currentUser || !firebaseDbService) {
-        const errorMessage = "User or Firestore not available for setAIFeedback.";
-        setAppFirebaseInitializationError(new Error(errorMessage));
-        toast({ title: "Error", description: errorMessage, variant: "destructive" });
-        throw new Error(errorMessage);
-    }
-    setIsLoading(true);
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     try {
-       if (feedback) {
-        const feedbackDataToSave: Partial<PersonalizedAIFeedback> = {...feedback, userId: currentUser.uid};
-        if (feedbackDataToSave.goalAdjustmentSuggestion === undefined) {
-            delete feedbackDataToSave.goalAdjustmentSuggestion;
-        }
-        await setDoc(doc(firebaseDbService, "userAIFeedback", currentUser.uid), feedbackDataToSave);
-        setAIFeedbackState({...feedback, userId: currentUser.uid});
+      if (feedback) {
+        const data: Partial<PersonalizedAIFeedback> = { ...feedback, userId: currentUser.uid };
+        if (data.goalAdjustmentSuggestion === undefined) delete data.goalAdjustmentSuggestion;
+        await setDoc(doc(db, "userAIFeedback", currentUser.uid), data);
+        setAIFeedbackState({ ...feedback, userId: currentUser.uid });
       } else {
         setAIFeedbackState(null);
       }
-    } catch (error: any) {
-        console.error("Error setting AI feedback to Firestore:", error);
-        const specificErrorMsg = error.message || "Failed to save AI feedback.";
-        toast({ title: "Save Error", description: specificErrorMsg, variant: "destructive" });
-        throw error;
-    } finally {
-      setIsLoading(false);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to save AI feedback.";
+      console.error("setAIFeedback error:", msg);
+      toast({ title: "Save Error", description: msg, variant: "destructive" });
+      throw error;
     }
-  }
+  };
 
+  /**
+   * Add a custom exercise to the user's library.
+   */
   const addUserExercise = async (exerciseData: Omit<UserExercise, 'id' | 'userId'>) => {
-    if (!currentUser || !firebaseDbService) {
-      const errorMessage = "User or Firestore not available for addUserExercise.";
-      setAppFirebaseInitializationError(new Error(errorMessage));
-      toast({ title: "Error", description: errorMessage, variant: "destructive" });
-      throw new Error(errorMessage);
-    }
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     setIsLoading(true);
     try {
-      const exerciseDataToSave: Partial<UserExercise> = { ...exerciseData, userId: currentUser.uid };
-      if (exerciseDataToSave.notes === undefined) delete exerciseDataToSave.notes;
-      if (exerciseDataToSave.youtubeEmbedId === undefined) delete exerciseDataToSave.youtubeEmbedId;
+      const payload: Partial<UserExercise> = { ...exerciseData, userId: currentUser.uid };
+      if (payload.notes === undefined) delete payload.notes;
+      if (payload.youtubeEmbedId === undefined) delete payload.youtubeEmbedId;
 
-      const exercisesColRef = collection(firebaseDbService, "users", currentUser.uid, "customExercises");
-      const docRef = await addDoc(exercisesColRef, exerciseDataToSave);
-      const newExercise: UserExercise = { ...exerciseData, id: docRef.id, userId: currentUser.uid } as UserExercise; 
-      setUserExercisesState(prevExercises => [...prevExercises, newExercise].sort((a,b) => a.name.localeCompare(b.name)));
-    } catch (error: any) {
-      console.error("Error adding custom exercise to Firestore:", error);
-      const specificErrorMsg = error.message || "Failed to save custom exercise.";
-      toast({ title: "Save Error", description: specificErrorMsg, variant: "destructive" });
+      const ref = collection(db, "users", currentUser.uid, "customExercises");
+      const docRef = await addDoc(ref, payload);
+      const saved: UserExercise = { ...exerciseData, id: docRef.id, userId: currentUser.uid };
+      setUserExercisesState(prev => [...prev, saved].sort((a, b) => a.name.localeCompare(b.name)));
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to save custom exercise.";
+      console.error("addUserExercise error:", msg);
+      toast({ title: "Save Error", description: msg, variant: "destructive" });
       throw error;
     } finally {
       setIsLoading(false);
     }
   };
 
-  const signUpWithEmail = async (email: string, pass: string): Promise<FirebaseUser> => {
-    if (!firebaseAuthService) {
-      const error = new Error("Firebase Auth service not initialized for signup.");
-      setAppFirebaseInitializationError(error);
-      setIsLoading(false); 
-      throw error;
-    }
+  /**
+   * Delete a custom exercise from the user's library.
+   */
+  const deleteUserExercise = async (exerciseId: string) => {
+    if (!currentUser) throw new Error("No authenticated user.");
+    const db = requireFirestore();
     setIsLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(firebaseAuthService, email, pass);
-      return userCredential.user;
-    } catch (error: any) {
-      console.error("Signup error:", error);
-      setAppFirebaseInitializationError(error instanceof Error ? error : new Error("Failed to sign up."));
+      await deleteDoc(doc(db, "users", currentUser.uid, "customExercises", exerciseId));
+      setUserExercisesState(prev => prev.filter(ex => ex.id !== exerciseId));
+      toast({ title: "Removed", description: "Exercise removed from your library." });
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Failed to delete exercise.";
+      console.error("deleteUserExercise error:", msg);
+      toast({ title: "Error", description: msg, variant: "destructive" });
       throw error;
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // ─── Auth operations ─────────────────────────────────────────────────────
+
+  const signUpWithEmail = async (email: string, pass: string): Promise<FirebaseUser> => {
+    const authSvc = requireAuth();
+    try {
+      const { user } = await createUserWithEmailAndPassword(authSvc, email, pass);
+      return user;
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Sign up failed.";
+      console.error("signUpWithEmail error:", msg);
+      throw error;
     }
   };
 
   const signInWithEmail = async (email: string, pass: string): Promise<FirebaseUser> => {
-    if (!firebaseAuthService) {
-      const error = new Error("Firebase Auth service not initialized for signin.");
-      setAppFirebaseInitializationError(error);
-      setIsLoading(false); 
-      throw error;
-    }
-    setIsLoading(true);
+    const authSvc = requireAuth();
     try {
-      const userCredential = await signInWithEmailAndPassword(firebaseAuthService, email, pass);
-      return userCredential.user;
-    } catch (error: any) {
-      console.error("Login error:", error);
-      setAppFirebaseInitializationError(error instanceof Error ? error : new Error("Failed to sign in."));
+      const { user } = await signInWithEmailAndPassword(authSvc, email, pass);
+      return user;
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Sign in failed.";
+      console.error("signInWithEmail error:", msg);
       throw error;
-    } finally {
-      setIsLoading(false);
     }
   };
 
   const signOutUser = async () => {
-    if (!firebaseAuthService) {
-      setAppFirebaseInitializationError(new Error("Firebase Auth service not initialized for signout."));
-      return;
-    }
+    const authSvc = requireAuth();
     try {
-      await signOut(firebaseAuthService);
-    } catch (error: any) {
-      console.error("Sign out error:", error);
-      setAppFirebaseInitializationError(error.message ? new Error(error.message) : new Error("Failed to sign out."));
-      toast({title: "Sign Out Error", description: error.message || "Failed to sign out.", variant: "destructive"})
+      await signOut(authSvc);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Sign out failed.";
+      console.error("signOutUser error:", msg);
+      toast({ title: "Sign Out Error", description: msg, variant: "destructive" });
     }
   };
 
@@ -436,20 +449,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSelectedExercisesForLogState(selection);
   };
 
+  // ─── Provider value ──────────────────────────────────────────────────────
+
   return (
     <AppContext.Provider value={{
       currentUser, userProfile, setUserProfile,
       dailyWorkoutPlan, setDailyWorkoutPlan,
       workoutLogs, addWorkoutLog, clearWorkoutLogs,
       aiFeedback, setAIFeedback,
-      userExercises, addUserExercise,
+      userExercises, addUserExercise, deleteUserExercise,
       userPRs,
       isOnboarded,
       isLoading, setIsLoading,
       authLoading,
       signUpWithEmail, signInWithEmail, signOutUser,
       appFirebaseInitializationError,
-      selectedExercisesForLog, setSelectedExercisesForLog
+      selectedExercisesForLog, setSelectedExercisesForLog,
     }}>
       {children}
     </AppContext.Provider>

@@ -38,27 +38,46 @@ export default function FeedbackPage() {
     if (!userProfile || !currentUser) return;
     setIsLoading(true);
     try {
-      // Pass more logs if available for better trend analysis, e.g., last 10-20 if practical.
-      const logsString = workoutLogs.length > 0 ? JSON.stringify(workoutLogs.slice(0, 10)) : "No recent workouts logged.";
-      const weeklySummary = `User has completed ${workoutLogs.filter(log => !log.skipped && new Date(log.date) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length} workouts this week.`;
-      const skippedSessions = workoutLogs.filter(log => log.skipped && new Date(log.date) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length;
+      const now = Date.now();
+      const oneWeekAgo = now - 7 * 24 * 60 * 60 * 1000;
+      const thisWeekLogs = workoutLogs.filter(log => new Date(log.date).getTime() > oneWeekAgo);
+      const completedThisWeek = thisWeekLogs.filter(l => !l.skipped).length;
+      const skippedSessions   = thisWeekLogs.filter(l => l.skipped).length;
 
-      const input = {
-        workoutLogs: logsString,
-        weeklySummary: weeklySummary,
-        skippedSessions: skippedSessions,
+      const recentLogs = workoutLogs.filter(l => !l.skipped).slice(0, 8);
+      const workoutSummary = recentLogs.length === 0
+        ? "No workout sessions logged yet."
+        : recentLogs.map(log => {
+            const dateStr = new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const exercises = log.completedExercises.map(ex => {
+              const sets = ex.sets.map(s => `${s.reps}r×${s.weight}kg`).join(', ');
+              return `  • ${ex.exerciseName}: ${sets}`;
+            }).join('\n');
+            const meta = [
+              log.duration ? `${log.duration} min` : null,
+              log.caloriesBurned ? `${log.caloriesBurned} kcal` : null,
+            ].filter(Boolean).join(', ');
+            return `${dateStr}${meta ? ` (${meta})` : ''}\n${exercises}`;
+          }).join('\n\n');
+
+      const weeklySummary = `This week: ${completedThisWeek} session${completedThisWeek !== 1 ? 's' : ''} completed, ${skippedSessions} skipped.`;
+
+      const result = await providePersonalizedFeedback({
+        workoutSummary,
+        weeklySummary,
+        skippedSessions,
         userFitnessGoal: userProfile.goals,
-      };
-      const result = await providePersonalizedFeedback(input);
+      });
+
       const newFeedback: PersonalizedAIFeedback = {
         dateGenerated: new Date().toISOString(),
         feedback: result.feedback,
         planAdjustmentSuggestion: result.planAdjustmentSuggestion,
-        goalAdjustmentSuggestion: result.goalAdjustmentSuggestion, // Include new field
-        userId: currentUser.uid, 
+        goalAdjustmentSuggestion: result.goalAdjustmentSuggestion,
+        userId: currentUser.uid,
       };
-      await setAIFeedback(newFeedback); 
-      toast({ title: "AI Feedback Received!", description: "Your personalized feedback is here." });
+      await setAIFeedback(newFeedback);
+      toast({ title: "AI Feedback Ready!", description: "Your personalised coaching insights are here." });
     } catch (error) {
       console.error("Error getting AI feedback:", error);
       toast({ title: "Error", description: "Could not get AI feedback.", variant: "destructive" });
@@ -66,6 +85,7 @@ export default function FeedbackPage() {
       setIsLoading(false);
     }
   };
+
 
   return (
     <div className="container mx-auto py-10">

@@ -1,31 +1,26 @@
-
 'use server';
 /**
- * @fileOverview Generates an inspirational image based on a text prompt.
+ * @fileOverview Generates an inspirational image for a workout plan.
  *
- * - generateInspirationalImage - A function that generates an image.
- * - GenerateInspirationalImageInput - The input type for the generateInspirationalImage function.
- * - GenerateInspirationalImageOutput - The return type for the generateInspirationalImage function.
+ * - generateInspirationalImage - Generates a motivational fitness image.
+ * - GenerateInspirationalImageInput  - Input type.
+ * - GenerateInspirationalImageOutput - Return type.
  */
 
-import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import { ai } from '@/ai/genkit';
+import { z } from 'genkit';
 
 const GenerateInspirationalImageInputSchema = z.object({
   promptText: z
     .string()
-    .describe(
-      'The concept or theme for the image, e.g., workout title or fitness goal.'
-    ),
+    .describe('The workout concept or title to base the image on, e.g. "Upper Body Strength Day".'),
 });
 export type GenerateInspirationalImageInput = z.infer<
   typeof GenerateInspirationalImageInputSchema
 >;
 
 const GenerateInspirationalImageOutputSchema = z.object({
-  imageUrl: z
-    .string()
-    .describe('The generated image as a data URI string.'),
+  imageUrl: z.string().describe('The generated image as a base64 data URI string.'),
 });
 export type GenerateInspirationalImageOutput = z.infer<
   typeof GenerateInspirationalImageOutputSchema
@@ -43,26 +38,22 @@ const generateInspirationalImageFlow = ai.defineFlow(
     inputSchema: GenerateInspirationalImageInputSchema,
     outputSchema: GenerateInspirationalImageOutputSchema,
   },
-  async input => {
-    const {media} = await ai.generate({
-      model: 'googleai/gemini-3.5-flash', // IMPORTANT: Use this specific model for image generation
-      prompt: `Generate an artistic and highly motivational image related to the fitness concept: "${input.promptText}".
-      Focus on abstract representations of energy, strength, achievement, or well-being.
-      Avoid showing specific human faces or overly detailed, recognizable gym equipment.
-      The style should be inspiring, modern, and visually appealing. Think dynamic lines, vibrant colors, or powerful silhouettes.`,
+  async (input) => {
+    const { media } = await ai.generate({
+      model: 'googleai/gemini-2.0-flash-preview-image-generation',
+      prompt: `Create a cinematic, highly motivational fitness photograph representing: "${input.promptText}".
+Style: Dark, dramatic lighting. Deep navy and electric blue tones with sharp highlights.
+Composition: Dynamic silhouette of an athlete in peak exertion — sprinting, lifting, or in motion.
+No text, no logos, no faces. Ultra-sharp detail. Aspect ratio 16:9. Premium sports photography aesthetic.`,
       config: {
-        responseModalities: ['TEXT', 'IMAGE'], // MUST provide both TEXT and IMAGE
-        // Optional: Adjust safety settings if needed, though default should be okay for this.
-        // safetySettings: [
-        //   { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
-        // ],
+        responseModalities: ['TEXT', 'IMAGE'],
       },
     });
 
-    if (!media || !media.url) {
-      throw new Error('Image generation failed or returned no media URL.');
+    if (!media?.url) {
+      throw new Error('Image generation returned no media. The model may not support image output in this region or configuration.');
     }
 
-    return {imageUrl: media.url};
+    return { imageUrl: media.url };
   }
 );

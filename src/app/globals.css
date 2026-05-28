@@ -5,6 +5,8 @@
 
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  /* Ensure text is always readable in light mode */
+  color: hsl(var(--foreground));
 }
 
 code, pre {
@@ -57,52 +59,78 @@ code, pre {
     --sidebar-accent-foreground: 174 85% 30%;
     --sidebar-border: 180 15% 88%;
     --sidebar-ring: 174 85% 35%;
+
+    /* Custom MD3-style semantic tokens (light) */
+    --on-surface: 220 35% 13%;
+    --on-surface-variant: 220 20% 30%;
+    --on-primary: 0 0% 100%;
+    --on-primary-container: 174 85% 15%;
+    --primary-container: 174 60% 85%;
+    --secondary-container: 180 20% 88%;
+    --surface-container-high: 180 15% 92%;
+    --surface-container-highest: 180 15% 88%;
+    --surface-container-lowest: 0 0% 100%;
+    --surface-bright: 0 0% 98%;
+    --surface-variant: 180 15% 90%;
   }
 
   .dark {
-    --background: 224 25% 6%; /* Curated deep space charcoal (#090a0f) */
-    --foreground: 210 20% 98%; /* Bright off-white */
+    --background: 225 10% 8%; /* Deep space charcoal #121316 */
+    --foreground: 240 5% 89%; /* #e3e2e6 */
 
-    --muted: 220 15% 12%; /* Very dark grey */
-    --muted-foreground: 210 10% 70%; /* Soft silver */
+    --muted: 240 5% 11%; /* #1b1b1f */
+    --muted-foreground: 228 15% 80%; /* #c2c6d6 */
 
-    --popover: 220 25% 8%; /* Premium dark popover */
-    --popover-foreground: 210 20% 98%;
+    --popover: 240 5% 13%; /* #1f1f23 */
+    --popover-foreground: 240 5% 89%;
 
-    --card: 220 20% 9%; /* Slightly lighter charcoal (#10121a) */
-    --card-foreground: 210 20% 98%;
+    --card: 240 5% 13%; /* #1f1f23 */
+    --card-foreground: 240 5% 89%;
 
-    --border: 220 15% 15%; /* Translucent soft border HSL (#1c1e28) */
-    --input: 220 15% 15%;
+    --border: 240 3% 21%; /* #343538 */
+    --input: 240 3% 21%;
 
-    --primary: 174 100% 41%; /* Vibrant Electric Teal (#00d2c4) */
-    --primary-foreground: 224 25% 5%; /* Charcoal text for high contrast */
+    --primary: 222 100% 84%; /* Premium Slate Blue #adc6ff */
+    --primary-foreground: 225 10% 8%;
 
-    --secondary: 220 15% 12%;
-    --secondary-foreground: 174 100% 45%;
+    --secondary: 214 10% 78%; /* #c1c7cf */
+    --secondary-foreground: 222 100% 84%;
 
-    --accent: 195 100% 48%; /* Electric cyan/blue */
-    --accent-foreground: 224 25% 5%;
+    --accent: 218 100% 65%; /* Accent Slate Blue #4d8eff */
+    --accent-foreground: 210 20% 98%;
 
     --destructive: 0 75% 50%;
     --destructive-foreground: 0 0% 100%;
 
-    --ring: 174 100% 41%;
+    --ring: 222 100% 84%;
 
-    --chart-1: 174 100% 41%;
-    --chart-2: 195 100% 48%;
+    --chart-1: 222 100% 84%;
+    --chart-2: 218 100% 65%;
     --chart-3: 174 80% 60%;
     --chart-4: 195 80% 65%;
     --chart-5: 220 15% 50%;
 
-    --sidebar-background: 224 25% 5%; /* Pure dark sidebar */
-    --sidebar-foreground: 210 15% 85%;
-    --sidebar-primary: 174 100% 41%;
-    --sidebar-primary-foreground: 224 25% 5%;
-    --sidebar-accent: 220 15% 10%;
-    --sidebar-accent-foreground: 174 100% 45%;
-    --sidebar-border: 220 15% 11%;
-    --sidebar-ring: 174 100% 41%;
+    --sidebar-background: 240 10% 6%; /* #0d0e11 */
+    --sidebar-foreground: 240 5% 89%;
+    --sidebar-primary: 222 100% 84%;
+    --sidebar-primary-foreground: 240 10% 6%;
+    --sidebar-accent: 240 5% 13%;
+    --sidebar-accent-foreground: 222 100% 84%;
+    --sidebar-border: 240 5% 11%;
+    --sidebar-ring: 222 100% 84%;
+
+    /* Custom MD3-style semantic tokens (dark) */
+    --on-surface: 240 5% 89%;          /* #e3e2e6 */
+    --on-surface-variant: 214 10% 78%; /* #c1c7cf */
+    --on-primary: 225 10% 8%;          /* dark text on primary */
+    --on-primary-container: 222 100% 93%;
+    --primary-container: 224 56% 26%;  /* #283874 */
+    --secondary-container: 220 10% 26%; /* #41474e */
+    --surface-container-high: 240 5% 17%;  /* #2b2c31 */
+    --surface-container-highest: 240 5% 21%; /* #343538 */
+    --surface-container-lowest: 240 10% 6%;  /* #0b0e15 */
+    --surface-bright: 230 6% 22%;       /* #363941 */
+    --surface-variant: 240 3% 21%;      /* #45464f */
   }
 }
 
@@ -111,8 +139,7 @@ code, pre {
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    @apply bg-background text-foreground font-sans antialiased;
   }
   code, pre {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
@@ -120,67 +147,87 @@ code, pre {
 }
 
 @layer utilities {
-  /* Premium Glassmorphic Cards */
+  /* ── Glass Card ─────────────────────────────────────────────────────────── */
+
+  /* Light mode default (clean white glass) */
   .glass-card {
-    background: rgba(255, 255, 255, 0.45);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.05);
+    background-color: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.08);
+    color: hsl(var(--foreground));
   }
 
+  /* Dark mode glass */
   .dark .glass-card {
-    background: rgba(16, 18, 26, 0.4);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.04);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.25);
+    background-color: rgba(18, 19, 22, 0.6);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid transparent;
+    border-bottom: 1px solid transparent;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+    color: hsl(var(--foreground));
   }
 
-  /* Interactive Glowing Glass Cards with smooth float scale on hover */
+  /* ── Glass Panel ─────────────────────────────────────────────────────────── */
+
+  .glass-panel {
+    background-color: rgba(250, 250, 252, 0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(0, 0, 0, 0.07);
+    color: hsl(var(--foreground));
+  }
+
+  .dark .glass-panel {
+    background-color: rgba(31, 31, 35, 0.6);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-right: 1px solid transparent;
+    border-bottom: 1px solid transparent;
+    color: hsl(var(--foreground));
+  }
+
+  /* ── Hover animations ────────────────────────────────────────────────────── */
+
   .glass-card-hover {
     transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .glass-card-hover:hover {
     transform: translateY(-4px) scale(1.01);
-    border-color: hsla(174, 100%, 41%, 0.3);
-    box-shadow: 0 12px 40px 0 rgba(0, 210, 196, 0.08);
+    box-shadow: 0 12px 40px 0 rgba(173, 198, 255, 0.1);
   }
 
-  .dark .glass-card-hover:hover {
-    transform: translateY(-4px) scale(1.01);
-    border-color: hsla(174, 100%, 41%, 0.35);
-    box-shadow: 0 12px 40px 0 rgba(0, 210, 196, 0.12);
-  }
+  /* ── Glass Nav ───────────────────────────────────────────────────────────── */
 
-  /* Translucent Floating Glass Navbar */
+  /* Light mode nav */
   .glass-nav {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
-    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.02);
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.06);
   }
 
+  /* Dark mode nav */
   .dark .glass-nav {
-    background: rgba(9, 10, 15, 0.65);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
-    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.2);
+    background: rgba(18, 19, 22, 0.65);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.15);
   }
 
   /* Glowing Accent Text */
   .text-glow {
-    text-shadow: 0 0 10px rgba(0, 210, 196, 0.3);
+    text-shadow: 0 0 12px rgba(173, 198, 255, 0.45);
+  }
+  
+  .glow-silver {
+    text-shadow: 0 0 15px rgba(193, 199, 207, 0.3);
   }
 
-  .dark .text-glow {
-    text-shadow: 0 0 12px rgba(0, 210, 196, 0.5);
-  }
-
-  /* Premium Buttons */
+  /* Premium Shimmering Buttons */
   .btn-premium {
     position: relative;
     overflow: hidden;
@@ -208,7 +255,103 @@ code, pre {
   }
 
   .btn-premium:hover {
-    box-shadow: 0 0 15px rgba(0, 210, 196, 0.3);
+    box-shadow: 0 0 15px rgba(173, 198, 255, 0.3);
     transform: translateY(-1px);
+  }
+
+  /* Neon Progress Glow */
+  .progress-glow {
+    box-shadow: 0 0 10px rgba(173, 198, 255, 0.6), 0 0 20px rgba(173, 198, 255, 0.3);
+  }
+
+  /* Exercise card badge glow */
+  .badge-glow-blue {
+    box-shadow: 0 0 8px rgba(77, 142, 255, 0.5);
+  }
+
+  .badge-glow-green {
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.5);
+  }
+
+  .badge-glow-orange {
+    box-shadow: 0 0 8px rgba(251, 146, 60, 0.5);
+  }
+
+  /* ── Parallax Background Orbs ───────────────────────────────────────────── */
+
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  /* Dark mode orbs — vivid and visible */
+  .dark .orb-1 {
+    width: 600px;
+    height: 600px;
+    background: #4d8eff;
+    top: -10%;
+    left: -10%;
+    opacity: 0.12;
+    animation: float-orb 25s infinite ease-in-out alternate;
+  }
+
+  .dark .orb-2 {
+    width: 800px;
+    height: 800px;
+    background: #41474e;
+    bottom: -20%;
+    right: -10%;
+    opacity: 0.12;
+    animation: float-orb 30s infinite ease-in-out alternate-reverse;
+  }
+
+  .dark .orb-3 {
+    width: 400px;
+    height: 400px;
+    background: #343538;
+    top: 40%;
+    left: 60%;
+    opacity: 0.12;
+    animation: float-orb 20s infinite ease-in-out;
+  }
+
+  /* Light mode orbs — very subtle teal tints */
+  .orb-1 {
+    width: 600px;
+    height: 600px;
+    background: #0ea5e9;
+    top: -10%;
+    left: -10%;
+    opacity: 0.05;
+    animation: float-orb 25s infinite ease-in-out alternate;
+  }
+
+  .orb-2 {
+    width: 800px;
+    height: 800px;
+    background: #6366f1;
+    bottom: -20%;
+    right: -10%;
+    opacity: 0.04;
+    animation: float-orb 30s infinite ease-in-out alternate-reverse;
+  }
+
+  .orb-3 {
+    width: 400px;
+    height: 400px;
+    background: #14b8a6;
+    top: 40%;
+    left: 60%;
+    opacity: 0.04;
+    animation: float-orb 20s infinite ease-in-out;
+  }
+
+  @keyframes float-orb {
+    0% { transform: translate(0, 0); }
+    50% { transform: translate(50px, -50px); }
+    100% { transform: translate(-30px, 30px); }
   }
 }

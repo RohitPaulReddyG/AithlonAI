@@ -21,10 +21,10 @@ export function Header() {
         <div className="flex items-center gap-3"> {/* Adjusted gap */}
           <SidebarTrigger /> {/* Always visible to toggle sidebar */}
           <Link href="/dashboard" className="flex items-center space-x-2">
-            <Dumbbell className="h-6 w-6 text-primary" />
+            <Dumbbell className="h-5 w-5 text-primary" />
             {/* Responsive text for the brand name */}
-            <span className="font-bold text-lg text-foreground hidden sm:inline">Aithlon AI Gym</span>
-            <span className="font-bold text-lg text-foreground sm:hidden">Aithlon</span> {/* Shorter name for smaller screens */}
+            <span className="font-outfit font-light tracking-widest text-lg text-on-surface hidden sm:inline">Aithlon AI</span>
+            <span className="font-outfit font-light tracking-widest text-lg text-on-surface sm:hidden">Aithlon</span> {/* Shorter name for smaller screens */}
           </Link>
         </div>
 

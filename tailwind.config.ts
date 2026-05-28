@@ -40,7 +40,19 @@ export default {
   				DEFAULT: 'hsl(var(--destructive))',
   				foreground: 'hsl(var(--destructive-foreground))'
   			},
-  			border: 'hsl(var(--border))',
+  			/* Custom semantic design tokens */
+			'on-surface': 'hsl(var(--on-surface))',
+			'on-surface-variant': 'hsl(var(--on-surface-variant))',
+			'on-primary': 'hsl(var(--on-primary))',
+			'on-primary-container': 'hsl(var(--on-primary-container))',
+			'surface-container-high': 'hsl(var(--surface-container-high))',
+			'surface-container-highest': 'hsl(var(--surface-container-highest))',
+			'surface-container-lowest': 'hsl(var(--surface-container-lowest))',
+			'surface-bright': 'hsl(var(--surface-bright))',
+			'surface-variant': 'hsl(var(--surface-variant))',
+			'primary-container': 'hsl(var(--primary-container))',
+			'secondary-container': 'hsl(var(--secondary-container))',
+			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
   			chart: {
@@ -65,6 +77,10 @@ export default {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',
   			sm: 'calc(var(--radius) - 4px)'
+  		},
+  		fontFamily: {
+  			sans: ["var(--font-inter)", "sans-serif"],
+  			outfit: ["var(--font-outfit)", "sans-serif"],
   		},
   		keyframes: {
   			'accordion-down': {

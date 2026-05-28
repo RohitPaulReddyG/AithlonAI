@@ -149,17 +149,38 @@ export function DashboardClient() {
     if (!userProfile) return;
     setIsFetchingFeedback(true);
     try {
-      const logsString = workoutLogs.length > 0 ? JSON.stringify(workoutLogs.slice(0, 10)) : "No recent workouts logged.";
-      const weeklySummary = `User has completed ${workoutLogs.filter(log => !log.skipped && new Date(log.date) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length} workouts this week.`;
-      const skippedSessions = workoutLogs.filter(log => log.skipped && new Date(log.date) > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)).length;
+      const now = Date.now();
+      const oneWeekAgo = now - 7 * 24 * 60 * 60 * 1000;
+      const thisWeekLogs = workoutLogs.filter(log => new Date(log.date).getTime() > oneWeekAgo);
+      const completedThisWeek = thisWeekLogs.filter(l => !l.skipped).length;
+      const skippedSessions   = thisWeekLogs.filter(l => l.skipped).length;
 
-      const input = {
-        workoutLogs: logsString,
-        weeklySummary: weeklySummary,
-        skippedSessions: skippedSessions,
+      // Build a structured plain-text summary instead of raw JSON
+      const recentLogs = workoutLogs.filter(l => !l.skipped).slice(0, 8);
+      const workoutSummary = recentLogs.length === 0
+        ? "No workout sessions logged yet."
+        : recentLogs.map(log => {
+            const dateStr = new Date(log.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const exercises = log.completedExercises.map(ex => {
+              const sets = ex.sets.map(s => `${s.reps}r×${s.weight}kg`).join(', ');
+              return `  • ${ex.exerciseName}: ${sets}`;
+            }).join('\n');
+            const meta = [
+              log.duration ? `${log.duration} min` : null,
+              log.caloriesBurned ? `${log.caloriesBurned} kcal` : null,
+            ].filter(Boolean).join(', ');
+            return `${dateStr}${meta ? ` (${meta})` : ''}\n${exercises}`;
+          }).join('\n\n');
+
+      const weeklySummary = `This week: ${completedThisWeek} session${completedThisWeek !== 1 ? 's' : ''} completed, ${skippedSessions} skipped.`;
+
+      const result = await providePersonalizedFeedback({
+        workoutSummary,
+        weeklySummary,
+        skippedSessions,
         userFitnessGoal: userProfile.goals,
-      };
-      const result = await providePersonalizedFeedback(input);
+      });
+
       const newFeedback: PersonalizedAIFeedback = {
         dateGenerated: new Date().toISOString(),
         feedback: result.feedback,
@@ -168,14 +189,16 @@ export function DashboardClient() {
         userId: currentUser.uid,
       };
       await setAIFeedback(newFeedback);
-      toast({ title: "AI Feedback Received!", description: "Your personalized feedback is here." });
-    } catch (error: any) {
+      toast({ title: "AI Feedback Ready!", description: "Your personalised coaching insights are here." });
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Unknown error";
       console.error("Error getting AI feedback:", error);
-      toast({ title: "AI Error", description: `Could not get AI feedback: ${error.message || "Unknown error"}`, variant: "destructive" });
+      toast({ title: "AI Error", description: `Could not get feedback: ${msg}`, variant: "destructive" });
     } finally {
       setIsFetchingFeedback(false);
     }
   };
+
 
   const weightProgressData = workoutLogs
     .filter(log => !log.skipped && log.completedExercises.length > 0 && log.completedExercises[0].sets.length > 0)
@@ -197,177 +220,182 @@ export function DashboardClient() {
 
   return (
     <div className="space-y-6">
-      <Card className="shadow-lg glass-card glass-card-hover border-none relative overflow-hidden">
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span className="text-3xl">Welcome, {userProfile.trainingPersona ? userProfile.trainingPersona.split(' ')[0].replace(/,$/, '') : 'Fitness Enthusiast'}!</span>
-            <div className="flex gap-2">
-                <Button variant="outline" size="sm" asChild className="transition-all duration-300 hover:scale-[1.05] hover:border-primary/50">
-                    <Link href="/onboarding"><Edit className="mr-2 h-4 w-4" /> Edit Profile</Link>
-                </Button>
-                <Button variant="ghost" size="sm" className="transition-all duration-300 hover:bg-destructive/10 hover:text-destructive" onClick={async () => { await signOutUser(); router.push('/login');}}>
-                    <LogOut className="mr-2 h-4 w-4" /> Logout
-                </Button>
-            </div>
-          </CardTitle>
-          <CardDescription className="text-md">
-            Your AI training persona: {userProfile.trainingPersona || "Not generated yet."}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <section className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pt-4 pb-2">
+        <div className="flex flex-col gap-2">
+          <h2 className="font-outfit font-light text-4xl text-on-surface glow-silver">
+            Welcome, {userProfile.name || (userProfile.trainingPersona ? userProfile.trainingPersona.split(' ')[0].replace(/,$/, '') : 'Athlete')}!
+          </h2>
+          <p className="font-sans text-lg text-secondary max-w-2xl mt-1">
+            Your performance metrics are optimal today. The AI Coach has formulated a specialized hypertrophy phase based on your recent recovery data.
+          </p>
+        </div>
+        <div className="flex gap-2 w-full md:w-auto mt-2 md:mt-0">
+          <Button variant="outline" size="sm" asChild className="transition-all duration-300 hover:scale-[1.05] hover:border-primary/50 bg-white/5 border-white/10 text-on-surface">
+            <Link href="/onboarding"><Edit className="mr-2 h-4 w-4" /> Edit Profile</Link>
+          </Button>
+          <Button variant="ghost" size="sm" className="transition-all duration-300 hover:bg-destructive/10 hover:text-destructive text-on-surface-variant" onClick={async () => { await signOutUser(); router.push('/login');}}>
+            <LogOut className="mr-2 h-4 w-4" /> Logout
+          </Button>
+        </div>
+      </section>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        <Card className="lg:col-span-2 shadow-lg glass-card glass-card-hover border-none">
-          <CardHeader>
-            <CardTitle className="flex items-center"><CalendarPlus className="mr-3 h-7 w-7 text-primary"/>Today's Workout Plan</CardTitle>
-            <CardDescription className="text-sm">{currentDate}</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        {/* Daily Workout Plan Card (Large Focus) */}
+        <div className="glass-card rounded-xl p-8 md:col-span-8 flex flex-col justify-between min-h-[420px] relative overflow-hidden group">
+          {/* Decorative background image for the card */}
+          <div className="absolute inset-0 z-0 opacity-20 mix-blend-overlay transition-transform duration-700 group-hover:scale-105"
+               style={{
+                 backgroundImage: `url('${dailyWorkoutPlan?.planImageUrl || "https://lh3.googleusercontent.com/aida-public/AB6AXuCmbrttVyfo1MpLokIq7RQnCNkEXh0zQOznvAiB-7oxjqEbIchqpHsh0njSn7vEwbS7oNHE4X5aY3Z9Qx3Ga8RUZi3om16bufy2SpNO46KPGxf81ZlInA5iI093wcjHBrcusUzE0FnliANetH2VEz1c1SSF3x4FU_fnaMJQgVe5FRpMe4bkKdS1yeU-RwKA-6BWnTXlW72-NZGDNzdnk9SW5XYJeH0QaT2cPAvzyc82PS3WP7EL1yUbzJDg1MRj1rNVisaSSJuWDg"}')`,
+                 backgroundSize: 'cover',
+                 backgroundPosition: 'center'
+               }}>
+          </div>
+          
+          <div className="relative z-10 flex justify-between items-start mb-6">
+            <div>
+              <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-on-surface font-label-sm text-xs uppercase tracking-widest mb-3 backdrop-blur-sm">
+                Today's Focus
+              </span>
+              <h3 className="font-outfit font-light text-3xl text-on-surface">
+                {dailyWorkoutPlan?.title || "Active Session"}
+              </h3>
+              <p className="font-sans text-sm text-secondary mt-1">
+                {currentDate}
+              </p>
+            </div>
+            
+            <button onClick={handleLogThisWorkout} className="w-12 h-12 rounded-full bg-primary-container/20 flex items-center justify-center border border-primary/30 text-primary hover:bg-primary-container/40 transition-colors backdrop-blur-md">
+              <PlaySquare className="h-6 w-6" />
+            </button>
+          </div>
+          
+          <div className="relative z-10 flex flex-col gap-4 mt-auto">
             {isGeneratingPlan && !dailyWorkoutPlan ? (
-              <div className="flex items-center justify-center py-10">
-                <Loader2 className="w-16 h-16 text-primary mx-auto mb-4 animate-spin" />
-                <p className="ml-2 text-muted-foreground">Generating your plan...</p>
+              <div className="flex items-center justify-center py-6">
+                <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                <p className="ml-2 text-sm text-muted-foreground">Formulating plan...</p>
               </div>
             ) : dailyWorkoutPlan ? (
               <div className="space-y-4">
-                {dailyWorkoutPlan.planImageUrl && (
-                  <div className="mb-6">
-                    <img
-                      src={dailyWorkoutPlan.planImageUrl}
-                      alt="Inspirational workout theme"
-                      className="w-full h-64 object-cover rounded-lg shadow-md border"
-                      data-ai-hint="fitness motivation"
-                    />
-                  </div>
-                )}
-                <h3 className="text-2xl font-semibold text-primary">{dailyWorkoutPlan.title}</h3>
                 {dailyWorkoutPlan.warmUp && (
-                  <div>
-                    <h4 className="font-medium text-lg">Warm-up:</h4>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{dailyWorkoutPlan.warmUp}</p>
+                  <div className="border-b border-white/5 pb-2">
+                    <span className="text-xs text-primary uppercase tracking-widest font-semibold">Warm-up</span>
+                    <p className="text-sm text-on-surface-variant line-clamp-2">{dailyWorkoutPlan.warmUp}</p>
                   </div>
                 )}
-                <div>
-                  <h4 className="font-medium text-lg mb-2">Exercises:</h4>
-                  <ul className="space-y-3">
-                    {dailyWorkoutPlan.exercises.map((exercise, index) => (
-                      <li key={index} className="flex items-start space-x-3 p-3 border rounded-md bg-secondary/20 hover:bg-secondary/30 transition-colors">
+                
+                <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                  {dailyWorkoutPlan.exercises.map((exercise, index) => (
+                    <div key={index} className="flex items-center justify-between border-b border-white/10 pb-2 last:border-0 last:pb-0">
+                      <div className="flex items-center gap-3">
                         <Checkbox
                           id={`exercise-${index}`}
                           checked={exerciseCompletionStatus[index] || false}
                           onCheckedChange={(checked) => {
                             setExerciseCompletionStatus(prev => ({ ...prev, [index]: !!checked }));
                           }}
-                          className="mt-1 border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+                          className="border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
                         />
-                        <label htmlFor={`exercise-${index}`} className="flex-1 cursor-pointer">
-                          <div className="font-semibold text-md">{exercise.name}</div>
-                          <div className="text-xs text-muted-foreground">{exercise.setsReps}</div>
-                          {exercise.rest && <div className="text-xs text-muted-foreground">Rest: {exercise.rest}</div>}
+                        <label htmlFor={`exercise-${index}`} className="cursor-pointer">
+                          <span className="font-outfit font-light text-md text-on-surface hover:text-primary transition-colors">
+                            {exercise.name}
+                          </span>
                         </label>
-                      </li>
-                    ))}
-                  </ul>
+                      </div>
+                      <span className="font-sans text-xs text-secondary">{exercise.setsReps} {exercise.rest ? `• Rest: ${exercise.rest}` : ''}</span>
+                    </div>
+                  ))}
                 </div>
-                 {dailyWorkoutPlan.coolDown && (
-                  <div>
-                    <h4 className="font-medium text-lg">Cool-down:</h4>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{dailyWorkoutPlan.coolDown}</p>
-                  </div>
-                )}
-                {dailyWorkoutPlan.notes && (
-                  <div>
-                    <h4 className="font-medium text-lg">Notes:</h4>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{dailyWorkoutPlan.notes}</p>
-                  </div>
-                )}
-                <Button
+                
+                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <Button
                     onClick={handleLogThisWorkout}
-                    className="mt-6 w-full md:w-auto text-base py-5 btn-premium font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30"
+                    className="flex-1 text-sm py-4 btn-premium font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30"
                   >
-                  <PlusCircle className="mr-2 h-5 w-5" /> Log Workout Session
-                </Button>
+                    <PlusCircle className="mr-2 h-4 w-4" /> Log Workout Session
+                  </Button>
+                  <Button
+                    onClick={handleGenerateWorkoutPlan}
+                    disabled={isGeneratingPlan}
+                    variant="outline"
+                    className="flex-1 text-sm py-4 border-white/10 hover:bg-white/5"
+                  >
+                    <RefreshCcw className="mr-2 h-4 w-4" /> Regenerate Plan
+                  </Button>
+                </div>
               </div>
             ) : (
-              <div className="text-center py-10">
-                <ImageIcon className="w-16 h-16 text-primary mx-auto mb-4 opacity-70" />
-                <p className="text-muted-foreground text-lg">No workout plan generated for today yet.</p>
-                <p className="text-muted-foreground">Click the button below to get started!</p>
-                 <Button
-                    onClick={handleLogThisWorkout}
-                    className="mt-6 w-full md:w-auto text-base py-5"
-                  >
-                  <PlusCircle className="mr-2 h-5 w-5" /> Log Manually
-                </Button>
+              <div className="text-center py-6">
+                <p className="text-sm text-secondary mb-4">No workout plan formulated for today yet.</p>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                  <Button onClick={handleGenerateWorkoutPlan} disabled={isGeneratingPlan} className="btn-premium font-semibold">
+                    {isGeneratingPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />} Generate Today's Plan
+                  </Button>
+                  <Button onClick={handleLogThisWorkout} variant="outline" className="border-white/10">
+                    Log Manually
+                  </Button>
+                </div>
               </div>
             )}
-          </CardContent>
-          <CardFooter>
-            <Button
-              onClick={handleGenerateWorkoutPlan}
-              disabled={isGeneratingPlan}
-              className="w-full btn-premium py-6 font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30"
-            >
-              {isGeneratingPlan ? (
-                <Loader2 className="mr-2 h-5 w-5 animate-spin flex-shrink-0" />
+          </div>
+        </div>
+        
+        {/* Right Column Stack */}
+        <div className="md:col-span-4 flex flex-col gap-6">
+          {/* AI Coach Feedback Panel */}
+          <div className="glass-panel rounded-xl p-6 flex-1 flex flex-col justify-between relative overflow-hidden">
+            <div>
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-8 h-8 rounded-full bg-primary-container/20 flex items-center justify-center border border-primary/30">
+                  <BotMessageSquare className="h-4 w-4 text-primary" />
+                </div>
+                <h4 className="font-outfit font-light text-md text-primary uppercase tracking-widest">Aithlon Insights</h4>
+              </div>
+              
+              {isFetchingFeedback && !aiFeedback ? (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  <p className="ml-2 text-xs text-muted-foreground">Reading body metrics...</p>
+                </div>
+              ) : aiFeedback ? (
+                <div className="space-y-4">
+                  <p className="font-sans text-sm text-on-surface-variant leading-relaxed">
+                    {aiFeedback.feedback}
+                  </p>
+                  {aiFeedback.planAdjustmentSuggestion && (
+                    <div className="text-xs text-secondary border-t border-white/5 pt-2">
+                      <span className="font-semibold text-primary">Adjustment:</span> {aiFeedback.planAdjustmentSuggestion}
+                    </div>
+                  )}
+                </div>
               ) : (
-                <RefreshCcw className="mr-2 h-5 w-5 flex-shrink-0" />
+                <p className="font-sans text-sm text-on-surface-variant leading-relaxed opacity-70">
+                  Your sleep and training load metrics are analyzed here. Complete workouts and then request feedback to get custom suggestions.
+                </p>
               )}
-              <span className="whitespace-normal text-center leading-tight text-lg py-4">
-                {dailyWorkoutPlan
-                  ? "Regenerate Today's Workout"
-                  : "Generate Today's Workout"}
-              </span>
-            </Button>
-          </CardFooter>
-        </Card>
-
-        <Card className="shadow-lg glass-card glass-card-hover border-none">
-          <CardHeader>
-            <CardTitle className="flex items-center"><BotMessageSquare className="mr-3 h-7 w-7 text-primary"/>AI Coach Feedback</CardTitle>
-            <CardDescription className="text-sm">Personalized insights from your AI coach.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isFetchingFeedback && !aiFeedback ? (
-                 <div className="flex items-center justify-center py-10">
-                    <Loader2 className="w-16 h-16 text-primary mx-auto mb-4 animate-spin" />
-                    <p className="ml-2 text-muted-foreground">Fetching feedback...</p>
-                  </div>
-            ) : aiFeedback ? (
-              <div className="space-y-3 p-3 bg-secondary/20 rounded-md">
-                <div>
-                    <p className="text-md font-semibold">Coach says:</p>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{aiFeedback.feedback}</p>
-                </div>
-                {aiFeedback.planAdjustmentSuggestion && (
-                  <>
-                    <p className="text-md font-semibold mt-2">Plan Adjustments:</p>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{aiFeedback.planAdjustmentSuggestion}</p>
-                  </>
-                )}
-                {aiFeedback.goalAdjustmentSuggestion && (
-                  <div className="mt-3 pt-3 border-t border-primary/20">
-                    <p className="text-md font-semibold flex items-center"><Goal className="mr-2 h-5 w-5 text-primary" /> Goal Suggestions:</p>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{aiFeedback.goalAdjustmentSuggestion}</p>
-                  </div>
-                )}
-                 <p className="text-xs text-muted-foreground/70 text-right pt-2">Generated: {new Date(aiFeedback.dateGenerated).toLocaleDateString()}</p>
+            </div>
+            
+            <div className="mt-6 pt-4 border-t border-white/5">
+              <Button onClick={handleGetAIFeedback} disabled={isFetchingFeedback || workoutLogs.length === 0} className="w-full py-2 text-xs bg-primary-container/20 text-primary border border-primary/30 rounded-lg hover:bg-primary-container/30 transition-colors">
+                {aiFeedback ? "Refresh Feedback" : "Get Feedback"}
+              </Button>
+            </div>
+          </div>
+          
+          {/* Quick Stats / Recovery Metric */}
+          <div className="glass-card rounded-xl p-6 flex flex-col justify-center">
+            <div className="flex justify-between items-end mb-4">
+              <div>
+                <span className="font-outfit font-light text-xs text-secondary uppercase tracking-widest">Recovery Index</span>
+                <h4 className="font-outfit font-light text-3xl text-on-surface mt-1">94%</h4>
               </div>
-            ) : (
-               <div className="text-center py-10">
-                <BotMessageSquare className="w-16 h-16 text-primary mx-auto mb-4 opacity-50" />
-                <p className="text-muted-foreground">No feedback available yet.</p>
-                <p className="text-muted-foreground text-xs">Complete some workouts and then request feedback!</p>
-              </div>
-            )}
-          </CardContent>
-          <CardFooter>
-            <Button onClick={handleGetAIFeedback} disabled={isFetchingFeedback || workoutLogs.length === 0} className="w-full text-base py-5 btn-premium font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30">
-               {isFetchingFeedback ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <BotMessageSquare className="mr-2 h-4 w-4" />}
-              {aiFeedback ? "Get Updated Feedback" : "Get AI Feedback"}
-            </Button>
-          </CardFooter>
-        </Card>
+              <Activity className="h-6 w-6 text-primary animate-pulse" />
+            </div>
+            <div className="w-full h-2 bg-surface-container-high rounded-full overflow-hidden">
+              <div className="h-full bg-primary rounded-full progress-glow" style={{ width: '94%' }}></div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

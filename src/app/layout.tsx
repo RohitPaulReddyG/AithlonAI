@@ -5,6 +5,19 @@ import { AppProvider } from '@/context/AppContext';
 import { Toaster } from "@/components/ui/toaster";
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from "@/components/theme-provider"; // Added ThemeProvider
+import { Outfit, Inter } from 'next/font/google';
+
+const outfit = Outfit({
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
+  variable: '--font-outfit',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-inter',
+});
 
 export const metadata: Metadata = {
   title: 'Aithlon AI Gym',
@@ -18,7 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`antialiased`}>
+      <body className={`${outfit.variable} ${inter.variable} antialiased`}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
