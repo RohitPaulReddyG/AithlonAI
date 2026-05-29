@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="text-lg font-outfit font-light tracking-widest text-on-surface">
                     Aithlon AI
                   </span>
-                  <span className="text-[10px] font-sans font-semibold text-secondary tracking-wider opacity-60">
+                  <span className="text-[10px] font-sans font-semibold text-on-surface-variant tracking-wider opacity-60">
                     Elite Performance
                   </span>
                 </div>

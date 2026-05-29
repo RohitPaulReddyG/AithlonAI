@@ -315,8 +315,8 @@ export function LogWorkoutForm() {
               control={form.control}
               name="date"
               render={({ field }) => (
-                <FormItem className="flex flex-col bg-surface-variant/20 backdrop-blur-xl border border-white/5 rounded-xl p-4 justify-between">
-                  <FormLabel className="font-outfit font-light text-sm uppercase tracking-wider text-secondary">Workout Date</FormLabel>
+                <FormItem className="flex flex-col bg-surface-variant/20 backdrop-blur-xl border border-border/30 rounded-xl p-4 justify-between">
+                  <FormLabel className="font-outfit font-light text-sm uppercase tracking-wider text-on-surface-variant">Workout Date</FormLabel>
                   <Popover>
                     <PopoverTrigger asChild>
                       <FormControl>
@@ -358,9 +358,9 @@ export function LogWorkoutForm() {
               control={form.control}
               name="skipped"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between bg-surface-variant/20 backdrop-blur-xl border border-white/5 rounded-xl p-4">
+                <FormItem className="flex flex-row items-center justify-between bg-surface-variant/20 backdrop-blur-xl border border-border/30 rounded-xl p-4">
                   <div className="space-y-1">
-                    <FormLabel className="font-outfit font-light text-sm uppercase tracking-wider text-secondary">Mark Skipped</FormLabel>
+                    <FormLabel className="font-outfit font-light text-sm uppercase tracking-wider text-on-surface-variant">Mark Skipped</FormLabel>
                     <FormDescription className="text-xs text-muted-foreground leading-normal">
                       Toggle if you missed this training session.
                     </FormDescription>
@@ -377,8 +377,8 @@ export function LogWorkoutForm() {
             />
 
             {/* Reset to plan trigger */}
-            <div className="flex flex-col bg-surface-variant/20 backdrop-blur-xl border border-white/5 rounded-xl p-4 justify-between">
-              <span className="font-outfit font-light text-sm uppercase tracking-wider text-secondary">Workout Plan</span>
+            <div className="flex flex-col bg-surface-variant/20 backdrop-blur-xl border border-border/30 rounded-xl p-4 justify-between">
+              <span className="font-outfit font-light text-sm uppercase tracking-wider text-on-surface-variant">Workout Plan</span>
               <p className="text-xs text-muted-foreground mt-1 leading-normal">
                 {prefilledPlanId ? "Prefilled with AI-recommended exercises." : "Logging custom exercises."}
               </p>
@@ -492,8 +492,8 @@ export function LogWorkoutForm() {
                       control={form.control}
                       name={`completedExercises.${exerciseIndex}.notes`}
                       render={({ field: notesField }) => (
-                        <FormItem className="mt-6 border-t border-white/5 pt-4">
-                          <FormLabel className="text-xs uppercase tracking-wider text-secondary">Exercise Guidance & Notes</FormLabel>
+                        <FormItem className="mt-6 border-t border-border/30 pt-4">
+                          <FormLabel className="text-xs uppercase tracking-wider text-on-surface-variant">Exercise Guidance & Notes</FormLabel>
                           <FormControl>
                             <Textarea
                               placeholder="Felt strong, focus on concentric phase..."
@@ -516,7 +516,7 @@ export function LogWorkoutForm() {
                 <button
                   type="button"
                   onClick={() => appendExercise({ exerciseName: "", sets: [{ reps: undefined, weight: undefined }], notes: "" })}
-                  className="flex items-center gap-3 px-8 py-5 rounded-2xl border-2 border-dashed border-white/10 text-secondary hover:border-primary hover:text-primary hover:bg-primary/5 transition-all w-full max-w-md justify-center font-outfit font-light text-lg"
+                  className="flex items-center gap-3 px-8 py-5 rounded-2xl border-2 border-dashed border-border/40 text-on-surface-variant hover:border-primary hover:text-primary hover:bg-primary/5 transition-all w-full max-w-md justify-center font-outfit font-light text-lg"
                 >
                   <PlusCircle className="h-5 w-5" />
                   Add Exercise
@@ -536,8 +536,8 @@ export function LogWorkoutForm() {
                 control={form.control}
                 name="duration"
                 render={({ field }) => (
-                  <FormItem className="bg-white/5 border border-white/5 p-4 rounded-xl">
-                    <FormLabel className="flex items-center gap-2 text-xs uppercase tracking-wider text-secondary">
+                  <FormItem className="bg-muted/20 border border-border/30 p-4 rounded-xl">
+                    <FormLabel className="flex items-center gap-2 text-xs uppercase tracking-wider text-on-surface-variant">
                       <Clock className="h-4 w-4 text-primary" /> Duration (minutes, optional)
                     </FormLabel>
                     <FormControl>
@@ -558,8 +558,8 @@ export function LogWorkoutForm() {
                 control={form.control}
                 name="caloriesBurned"
                 render={({ field }) => (
-                  <FormItem className="bg-white/5 border border-white/5 p-4 rounded-xl">
-                    <FormLabel className="flex items-center gap-2 text-xs uppercase tracking-wider text-secondary">
+                  <FormItem className="bg-muted/20 border border-border/30 p-4 rounded-xl">
+                    <FormLabel className="flex items-center gap-2 text-xs uppercase tracking-wider text-on-surface-variant">
                       <Flame className="h-4 w-4 text-primary" /> Calories Burned (estimated, optional)
                     </FormLabel>
                     <FormControl>
@@ -582,7 +582,7 @@ export function LogWorkoutForm() {
               name="feedback"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="text-xs uppercase tracking-wider text-secondary">Overall Session Feedback</FormLabel>
+                  <FormLabel className="text-xs uppercase tracking-wider text-on-surface-variant">Overall Session Feedback</FormLabel>
                   <FormControl>
                     <Textarea
                       placeholder="How did you perform? Any achievements, challenges, or mental readiness levels?"
@@ -755,7 +755,7 @@ function SetsArray({
           variant="outline"
           size="sm"
           onClick={() => append({ reps: undefined, weight: undefined })}
-          className="flex items-center gap-2 px-4 py-2 rounded-full border border-secondary/30 text-secondary font-label-md text-sm hover:bg-secondary/10 hover:border-secondary transition-all bg-white/5"
+          className="flex items-center gap-2 px-4 py-2 rounded-full border border-border/40 text-on-surface-variant font-label-md text-sm hover:bg-muted/30 hover:border-primary transition-all bg-muted/20"
         >
           <PlusCircle className="h-4 w-4" /> Add Set
         </Button>

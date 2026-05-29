@@ -223,14 +223,14 @@ export function DashboardClient() {
       <section className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pt-4 pb-2">
         <div className="flex flex-col gap-2">
           <h2 className="font-outfit font-light text-4xl text-on-surface glow-silver">
-            Welcome, {userProfile.name || (userProfile.trainingPersona ? userProfile.trainingPersona.split(' ')[0].replace(/,$/, '') : 'Athlete')}!
+            Welcome, {userProfile.name || currentUser?.displayName || (userProfile.trainingPersona ? userProfile.trainingPersona.split(' ')[0].replace(/,$/, '') : 'Athlete')}!
           </h2>
-          <p className="font-sans text-lg text-secondary max-w-2xl mt-1">
+          <p className="font-sans text-lg text-on-surface-variant max-w-2xl mt-1">
             Your performance metrics are optimal today. The AI Coach has formulated a specialized hypertrophy phase based on your recent recovery data.
           </p>
         </div>
         <div className="flex gap-2 w-full md:w-auto mt-2 md:mt-0">
-          <Button variant="outline" size="sm" asChild className="transition-all duration-300 hover:scale-[1.05] hover:border-primary/50 bg-white/5 border-white/10 text-on-surface">
+          <Button variant="outline" size="sm" asChild className="transition-all duration-300 hover:scale-[1.05] hover:border-primary/50 bg-muted/20 border-border/50 text-on-surface">
             <Link href="/onboarding"><Edit className="mr-2 h-4 w-4" /> Edit Profile</Link>
           </Button>
           <Button variant="ghost" size="sm" className="transition-all duration-300 hover:bg-destructive/10 hover:text-destructive text-on-surface-variant" onClick={async () => { await signOutUser(); router.push('/login');}}>
@@ -253,13 +253,13 @@ export function DashboardClient() {
           
           <div className="relative z-10 flex justify-between items-start mb-6">
             <div>
-              <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-on-surface font-label-sm text-xs uppercase tracking-widest mb-3 backdrop-blur-sm">
+              <span className="inline-block px-3 py-1 rounded-full bg-primary/10 text-primary font-label-sm text-xs uppercase tracking-widest mb-3 backdrop-blur-sm border border-primary/20">
                 Today's Focus
               </span>
               <h3 className="font-outfit font-light text-3xl text-on-surface">
                 {dailyWorkoutPlan?.title || "Active Session"}
               </h3>
-              <p className="font-sans text-sm text-secondary mt-1">
+              <p className="font-sans text-sm text-on-surface-variant mt-1">
                 {currentDate}
               </p>
             </div>
@@ -278,7 +278,7 @@ export function DashboardClient() {
             ) : dailyWorkoutPlan ? (
               <div className="space-y-4">
                 {dailyWorkoutPlan.warmUp && (
-                  <div className="border-b border-white/5 pb-2">
+                  <div className="border-b border-border/40 pb-2">
                     <span className="text-xs text-primary uppercase tracking-widest font-semibold">Warm-up</span>
                     <p className="text-sm text-on-surface-variant line-clamp-2">{dailyWorkoutPlan.warmUp}</p>
                   </div>
@@ -286,7 +286,7 @@ export function DashboardClient() {
                 
                 <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
                   {dailyWorkoutPlan.exercises.map((exercise, index) => (
-                    <div key={index} className="flex items-center justify-between border-b border-white/10 pb-2 last:border-0 last:pb-0">
+                    <div key={index} className="flex items-center justify-between border-b border-border/30 pb-2 last:border-0 last:pb-0">
                       <div className="flex items-center gap-3">
                         <Checkbox
                           id={`exercise-${index}`}
@@ -302,7 +302,7 @@ export function DashboardClient() {
                           </span>
                         </label>
                       </div>
-                      <span className="font-sans text-xs text-secondary">{exercise.setsReps} {exercise.rest ? `• Rest: ${exercise.rest}` : ''}</span>
+                      <span className="font-sans text-xs text-on-surface-variant">{exercise.setsReps} {exercise.rest ? `• Rest: ${exercise.rest}` : ''}</span>
                     </div>
                   ))}
                 </div>
@@ -318,7 +318,7 @@ export function DashboardClient() {
                     onClick={handleGenerateWorkoutPlan}
                     disabled={isGeneratingPlan}
                     variant="outline"
-                    className="flex-1 text-sm py-4 border-white/10 hover:bg-white/5"
+                    className="flex-1 text-sm py-4 border-border/50 hover:bg-muted/30"
                   >
                     <RefreshCcw className="mr-2 h-4 w-4" /> Regenerate Plan
                   </Button>
@@ -326,12 +326,12 @@ export function DashboardClient() {
               </div>
             ) : (
               <div className="text-center py-6">
-                <p className="text-sm text-secondary mb-4">No workout plan formulated for today yet.</p>
+                <p className="text-sm text-on-surface-variant mb-4">No workout plan formulated for today yet.</p>
                 <div className="flex flex-col sm:flex-row gap-3 justify-center">
                   <Button onClick={handleGenerateWorkoutPlan} disabled={isGeneratingPlan} className="btn-premium font-semibold">
                     {isGeneratingPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCcw className="mr-2 h-4 w-4" />} Generate Today's Plan
                   </Button>
-                  <Button onClick={handleLogThisWorkout} variant="outline" className="border-white/10">
+                  <Button onClick={handleLogThisWorkout} variant="outline" className="border-border/50">
                     Log Manually
                   </Button>
                 </div>
@@ -363,7 +363,7 @@ export function DashboardClient() {
                     {aiFeedback.feedback}
                   </p>
                   {aiFeedback.planAdjustmentSuggestion && (
-                    <div className="text-xs text-secondary border-t border-white/5 pt-2">
+                    <div className="text-xs text-on-surface-variant border-t border-border/30 pt-2">
                       <span className="font-semibold text-primary">Adjustment:</span> {aiFeedback.planAdjustmentSuggestion}
                     </div>
                   )}
@@ -375,7 +375,7 @@ export function DashboardClient() {
               )}
             </div>
             
-            <div className="mt-6 pt-4 border-t border-white/5">
+            <div className="mt-6 pt-4 border-t border-border/30">
               <Button onClick={handleGetAIFeedback} disabled={isFetchingFeedback || workoutLogs.length === 0} className="w-full py-2 text-xs bg-primary-container/20 text-primary border border-primary/30 rounded-lg hover:bg-primary-container/30 transition-colors">
                 {aiFeedback ? "Refresh Feedback" : "Get Feedback"}
               </Button>
@@ -386,7 +386,7 @@ export function DashboardClient() {
           <div className="glass-card rounded-xl p-6 flex flex-col justify-center">
             <div className="flex justify-between items-end mb-4">
               <div>
-                <span className="font-outfit font-light text-xs text-secondary uppercase tracking-widest">Recovery Index</span>
+                <span className="font-outfit font-light text-xs text-on-surface-variant uppercase tracking-widest">Recovery Index</span>
                 <h4 className="font-outfit font-light text-3xl text-on-surface mt-1">94%</h4>
               </div>
               <Activity className="h-6 w-6 text-primary animate-pulse" />
