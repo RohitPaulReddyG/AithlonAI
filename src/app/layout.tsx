@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { AppShell } from '@/components/layout/AppShell';
 import { ThemeProvider } from "@/components/theme-provider"; // Added ThemeProvider
 import { Outfit, Inter } from 'next/font/google';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -45,6 +46,7 @@ export default function RootLayout({
             <Toaster />
           </AppProvider>
         </ThemeProvider>
+        <SpeedInsights />
       </body>
     </html>
   );
